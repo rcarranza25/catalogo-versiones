@@ -32,6 +32,7 @@ type CatalogFilters = { anio: string; proceso: string; codigo: string; nombre: s
 type FilterKey = 'anio' | 'proceso' | 'codigo' | 'nombre' | 'estado' | ConditionKey;
 
 const CONDITION_KEYS: ConditionKey[] = ['editable', 'pliego', 'vigente', 'oficial', 'definitiva', 'disponible'];
+const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.';
 
 /** Estado deliberadamente mínimo para iniciar una demostración nueva. */
 const BASE_VERSION_ROWS: VersionRow[] = [
@@ -52,7 +53,7 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
     <main class="min-h-[calc(100vh-56px)] overflow-x-hidden bg-[var(--sys-color-bg-surfaces-surface-lowest)] text-text">
       <div class="w-full">
         <siaf-breadcrumb [items]="breadcrumbs" [class.pointer-events-none]="condicionesEnEdicion()" [class.opacity-50]="condicionesEnEdicion()" [attr.aria-disabled]="condicionesEnEdicion() ? 'true' : null" />
-        <siaf-page-header title="CONFIGURACIÓN DE VERSIONES" />
+        <siaf-page-header title="CONFIGURACIÓN DE VERSIONES POR PROCESO PRESUPUESTARIO" />
         <section class="w-full p-siaf-md">
           @if (false) {
             <article class="flex w-full min-w-0 flex-col rounded-siaf-md bg-surface">
@@ -137,7 +138,7 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
 
             @if (errorCondiciones()) {
               <div class="mt-siaf-md">
-                <siaf-alert tone="error" [title]="errorCondiciones()" />
+                <siaf-alert tone="error" [title]="errorCondiciones()" [showClose]="true" (closed)="cerrarErrorCondiciones()" />
               </div>
             }
 
@@ -152,9 +153,9 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
               @if (filtrosActivos().length) {
                 <div class="mt-siaf-lg flex min-h-8 flex-wrap items-center gap-siaf-xs" [class.opacity-50]="condicionesEnEdicion()" aria-label="Filtros aplicados">
                   @for (filtro of filtrosActivos(); track filtro.key) {
-                    <span class="inline-flex h-8 items-center gap-siaf-xxs rounded-siaf-md border border-[var(--sys-color-border-states-enabled)] bg-surface px-siaf-xs py-siaf-xxs text-sm leading-normal text-text">
-                      {{ filtro.label }}
-                      <button type="button" class="inline-flex size-5 items-center justify-center rounded-siaf-sm text-[var(--sys-color-icon-states-enabled)]" [attr.aria-label]="'Quitar filtro ' + filtro.label" [disabled]="condicionesEnEdicion()" (click)="quitarFiltroAplicado(filtro.key)">
+                    <span class="inline-flex h-8 max-w-[34rem] min-w-0 items-center gap-siaf-xxs rounded-siaf-md border border-[var(--sys-color-border-states-enabled)] bg-surface px-siaf-xs py-siaf-xxs text-sm leading-normal text-text">
+                      <span class="min-w-0 truncate" [siafTooltip]="filtro.label" tooltipMode="truncated">{{ filtro.label }}</span>
+                      <button type="button" class="inline-flex size-5 shrink-0 items-center justify-center rounded-siaf-sm text-[var(--sys-color-icon-states-enabled)]" [attr.aria-label]="'Quitar filtro ' + filtro.label" [disabled]="condicionesEnEdicion()" (click)="quitarFiltroAplicado(filtro.key)">
                         <siaf-icon name="close" [size]="20" />
                       </button>
                     </span>
@@ -184,13 +185,13 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
                   </colgroup>
                   <thead class="bg-surface-high text-[10px] font-bold uppercase text-text">
                     <tr class="h-10 border-b border-[var(--sys-color-divider-default)]">
-                      @if (columnaVisible('anio')) { <th rowspan="2" class="w-[70px] px-siaf-md text-left">Año</th> } @if (columnaVisible('proceso')) { <th rowspan="2" class="w-[285px] px-siaf-md text-left">Proceso</th> } @if (columnaVisible('codigo')) { <th rowspan="2" class="w-[64px] px-siaf-md text-left">Código</th> } @if (columnaVisible('nombre')) { <th rowspan="2" class="w-[315px] px-siaf-md text-left">Nombre</th> } @if (columnaVisible('descripcion')) { <th rowspan="2" class="w-[320px] px-siaf-md text-left">Descripción</th> }
-                      @if (condicionesVisibles().length) { <th [attr.colspan]="condicionesVisibles().length" class="condiciones-versiones-grupo px-siaf-md text-center">Condiciones de versión</th> }
-                      @if (vinculadasVisibles().length) { <th [attr.colspan]="vinculadasVisibles().length" class="border-r border-[var(--sys-color-divider-strong)] px-siaf-md text-center">Versión vinculada</th> }
-                      @if (columnaVisible('estado')) { <th rowspan="2" class="w-[170px] min-w-[170px] px-siaf-md text-left">Estado</th> } @if (columnaVisible('desde')) { <th rowspan="2" class="w-[120px] px-siaf-md text-left">Fecha desde</th> } @if (columnaVisible('hasta')) { <th rowspan="2" class="w-[120px] px-siaf-md text-left">Fecha hasta</th> }
+                      @if (columnaVisible('anio')) { <th rowspan="2" class="w-[70px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Año" tooltipMode="truncated">Año</span></th> } @if (columnaVisible('proceso')) { <th rowspan="2" class="w-[285px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Proceso" tooltipMode="truncated">Proceso</span></th> } @if (columnaVisible('codigo')) { <th rowspan="2" class="w-[64px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Código" tooltipMode="truncated">Código</span></th> } @if (columnaVisible('nombre')) { <th rowspan="2" class="w-[315px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Nombre" tooltipMode="truncated">Nombre</span></th> } @if (columnaVisible('descripcion')) { <th rowspan="2" class="w-[320px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Descripción" tooltipMode="truncated">Descripción</span></th> }
+                      @if (condicionesVisibles().length) { <th [attr.colspan]="condicionesVisibles().length" class="condiciones-versiones-grupo overflow-hidden px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Propiedades de versión" tooltipMode="truncated">Propiedades de versión</span></th> }
+                      @if (vinculadasVisibles().length) { <th [attr.colspan]="vinculadasVisibles().length" class="border-r border-[var(--sys-color-divider-strong)] px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Versión vinculada" tooltipMode="truncated">Versión vinculada</span></th> }
+                      @if (vigenciaVisibles().length) { <th [attr.colspan]="vigenciaVisibles().length" class="vigencia-versiones-grupo overflow-hidden px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Vigencia de versión" tooltipMode="truncated">Vigencia de versión</span></th> }
                       <th rowspan="2" class="acciones-versiones-fija acciones-versiones-cabecera w-[112px] px-siaf-xs text-center"><span class="sr-only">Acciones</span></th>
                     </tr>
-                    <tr class="h-10 border-b border-[var(--sys-color-divider-default)]">@for (condition of condicionesVisibles(); track condition) { <th class="w-[100px] px-siaf-md text-left" [class.condicion-divider-inicio]="condition === 'editable'" [class.condicion-divider-fin]="condition === 'disponible'">{{ etiquetaColumna(condition) }}</th> } @for (column of vinculadasVisibles(); track column) { <th [class]="anchoColumnaVinculada(column)">{{ etiquetaColumna(column) }}</th> }</tr>
+                    <tr class="h-10 border-b border-[var(--sys-color-divider-default)]">@for (condition of condicionesVisibles(); track condition) { <th class="w-[100px] overflow-hidden px-siaf-md text-left" [class.condicion-divider-inicio]="condition === 'editable'" [class.condicion-divider-fin]="condition === 'disponible'"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(condition)" tooltipMode="truncated">{{ etiquetaColumna(condition) }}</span></th> } @for (column of vinculadasVisibles(); track column) { <th [class]="anchoColumnaVinculada(column)"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(column)" tooltipMode="truncated">{{ etiquetaColumna(column) }}</span></th> } @for (column of vigenciaVisibles(); track column) { <th class="overflow-hidden px-siaf-md text-left" [style.width.px]="anchoColumnaVigenciaPx(column)"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(column)" tooltipMode="truncated">{{ etiquetaColumna(column) }}</span></th> }</tr>
                   </thead>
                   <tbody>
                     @for (row of filasPaginadas(); track row.id) {
@@ -207,16 +208,16 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
                         @for (condition of condicionesVisibles(); track condition) {
                           <td class="px-siaf-md align-middle" [class.condicion-divider-inicio]="condition === 'editable'" [class.condicion-divider-fin]="condition === 'disponible'">
                             <div class="flex min-h-4 items-center justify-start">
-                              @if (esEdicionCondiciones(row.id)) {
-                                <input
-                                  class="size-4 cursor-pointer accent-[var(--sys-color-icon-states-enabled)]"
-                                  type="checkbox"
-                                  [checked]="valorCondicionEnEdicion(condition)"
-                                  [attr.aria-label]="etiquetaColumna(condition) + ' para versión ' + row.codigo"
-                                  (click)="$event.stopPropagation()"
-                                  (change)="actualizarCondicionDeFila(row, condition, $event)"
-                                />
-                              } @else if ($any(row)[condition]) { <siaf-icon name="check" [size]="24" /> }
+                              <input
+                                class="size-4 accent-[var(--sys-color-icon-states-enabled)]"
+                                [class.cursor-pointer]="esEdicionCondiciones(row.id)"
+                                type="checkbox"
+                                [checked]="esEdicionCondiciones(row.id) ? valorCondicionEnEdicion(condition) : $any(row)[condition]"
+                                [disabled]="!esEdicionCondiciones(row.id) || guardandoCondiciones()"
+                                [attr.aria-label]="etiquetaColumna(condition) + ' para versión ' + row.codigo"
+                                (click)="$event.stopPropagation()"
+                                (change)="actualizarCondicionDeFila(row, condition, $event)"
+                              />
                             </div>
                           </td>
                         }
@@ -260,10 +261,10 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
                               <siaf-button
                                 variant="text"
                                 size="sm"
-                                icon="rule"
+                                icon="app_registration"
                                 [iconOnly]="true"
-                                ariaLabel="Editar condición de versión"
-                                siafTooltip="Editar condición de versión"
+                                ariaLabel="Editar Propiedades de Versión"
+                                siafTooltip="Editar Propiedades de Versión"
                                 tooltipMode="always"
                                 [disabled]="!puedeEditarCondiciones(row)"
                                 (click)="alternarEdicionCondiciones(row, $event)"
@@ -289,20 +290,20 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
         confirmLabel="Aplicar"
         [confirmDisabled]="false"
         (confirmed)="aplicarFiltros()"
-        (canceled)="limpiarFiltros()"
+        (canceled)="descartarCambiosFiltros()"
         (closed)="cerrarFiltros()"
       >
         <div class="grid gap-siaf-lg">
-          <siaf-input type="select" label="Año" [autoSuccess]="false" [options]="opcionesAnio" [value]="anioFiltro()" (valueChange)="anioFiltro.set($any($event))" />
+          <siaf-input type="select" label="Año" [autoSuccess]="false" [options]="opcionesAnio()" [value]="anioFiltro()" (valueChange)="anioFiltro.set($any($event))" />
           <siaf-input type="select" label="Proceso" [autoSuccess]="false" [options]="opcionesProceso" [value]="procesoFiltro()" (valueChange)="cambiarProcesoFiltro($any($event))" />
-          <siaf-input type="select" label="Código" [autoSuccess]="false" [options]="opcionesCodigo" [value]="codigoFiltro()" (valueChange)="codigoFiltro.set($any($event))" />
-          <siaf-input type="select" label="Nombre" [autoSuccess]="false" [options]="opcionesNombre()" [value]="nombreFiltro()" (valueChange)="nombreFiltro.set($any($event))" />
+          <siaf-input type="digits" label="Código" [autoSuccess]="false" [value]="codigoFiltro()" (valueChange)="cambiarCodigoFiltro($any($event))" />
+          <siaf-input type="text" label="Nombre" [autoSuccess]="false" [value]="nombreFiltro()" (valueChange)="cambiarNombreFiltro($any($event))" />
           <siaf-input type="select" label="Estado" [autoSuccess]="false" [options]="opcionesEstado" [value]="estadoFiltro()" (valueChange)="estadoFiltro.set($any($event))" />
 
           <section class="grid gap-siaf-md">
-            <h3 class="m-0 text-[10px] font-medium uppercase text-text-muted">Condiciones de versión</h3>
+            <h3 class="m-0 text-[10px] font-medium uppercase text-text-muted">Propiedades de versión</h3>
             <siaf-input type="select" label="Editable" [autoSuccess]="false" [options]="opcionesCondicion" [value]="editableFiltro()" (valueChange)="editableFiltro.set($any($event))" />
-            <siaf-input type="select" label="Pliego" [autoSuccess]="false" [options]="opcionesCondicion" [value]="pliegoFiltro()" (valueChange)="pliegoFiltro.set($any($event))" />
+            <siaf-input type="select" label="Registro del Pliego" [autoSuccess]="false" [options]="opcionesCondicion" [value]="pliegoFiltro()" (valueChange)="pliegoFiltro.set($any($event))" />
             <siaf-input type="select" label="Vigente" [autoSuccess]="false" [options]="opcionesCondicion" [value]="vigenteFiltro()" (valueChange)="vigenteFiltro.set($any($event))" />
             <siaf-input type="select" label="Oficial" [autoSuccess]="false" [options]="opcionesCondicion" [value]="oficialFiltro()" (valueChange)="oficialFiltro.set($any($event))" />
             <siaf-input type="select" label="Definitiva" [autoSuccess]="false" [options]="opcionesCondicion" [value]="definitivaFiltro()" (valueChange)="definitivaFiltro.set($any($event))" />
@@ -385,7 +386,7 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
       <siaf-modal
         [open]="confirmacionGrabacionCondicionesAbierta()"
         variant="custom"
-        title="¿Está seguro(a) de grabar los cambios en las condiciones de versión?"
+        title="¿Está seguro(a) de grabar los cambios en las propiedades de versión?"
         description=""
         cancelLabel="Cancelar"
         confirmLabel="Aceptar"
@@ -459,6 +460,10 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
     /* Delimitan el grupo de condiciones con el mismo divider tenue de la tabla.
        La regla explícita evita que el borde colapsado herede el negro del navegador. */
     .condiciones-versiones-grupo {
+      border-inline: 1px solid var(--sys-color-divider-default) !important;
+    }
+
+    .vigencia-versiones-grupo {
       border-inline: 1px solid var(--sys-color-divider-default) !important;
     }
 
@@ -609,15 +614,18 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
   readonly columnasBorrador = signal<Set<string>>(new Set(['anio', 'proceso', 'codigo', 'nombre', 'editable', 'pliego', 'vigente', 'oficial', 'definitiva', 'disponible', 'estado', 'desde', 'hasta']));
   readonly columnasVisibles = signal<Set<string>>(new Set(this.columnasBorrador()));
   private readonly columnasIniciales = new Set(['anio', 'proceso', 'codigo', 'nombre', 'editable', 'pliego', 'vigente', 'oficial', 'definitiva', 'disponible', 'estado', 'desde', 'hasta']);
+  // Los controles del panel son un borrador. Los filtros aplicados se guardan
+  // por separado para que la grilla cambie exclusivamente al pulsar «Aplicar».
   readonly anioFiltro = signal(ANIO_DEMO); readonly procesoFiltro = signal(PROCESO_ASIGNACION); readonly codigoFiltro = signal(''); readonly nombreFiltro = signal(''); readonly estadoFiltro = signal('Activo'); readonly editableFiltro = signal(''); readonly pliegoFiltro = signal(''); readonly vigenteFiltro = signal(''); readonly oficialFiltro = signal(''); readonly definitivaFiltro = signal(''); readonly disponibleFiltro = signal('');
+  readonly procesoAplicado = signal(PROCESO_ASIGNACION); readonly codigoAplicado = signal(''); readonly nombreAplicado = signal(''); readonly editableAplicado = signal(''); readonly pliegoAplicado = signal(''); readonly vigenteAplicado = signal(''); readonly oficialAplicado = signal(''); readonly definitivaAplicado = signal(''); readonly disponibleAplicado = signal('');
   readonly mensajeSnackbar = signal('');
   readonly tituloConfirmacionCancelacionFila = computed(() => this.editingId() !== null && this.esFilaNueva(this.editingId()!) ? '¿Está seguro(a) de cancelar el registro?' : '¿Está seguro(a) de cancelar la edición?');
   readonly breadcrumbs = [
     { label: 'Inicio', href: '/panel' },
     { label: 'Clasificadores y catálogos' },
     { label: 'Catálogos' },
-    { label: 'Catálogo de versiones de presupuesto', href: '/procesos/catalogo-versiones' },
-    { label: 'Configuración de versiones' },
+    { label: 'CATÁLOGO DE VERSIONES POR PROCESO PRESUPUESTARIO', href: '/procesos/catalogo-versiones' },
+    { label: 'Configuración de versiones por proceso presupuestario' },
   ];
   /** Esta pantalla representa el listado de registros; no crea documentos desde el catálogo. */
   readonly tabsItems: RecordsTabItem[] = [{ id: 'documents', label: 'Documentos' }, { id: 'records', label: 'Registros' }];
@@ -632,21 +640,21 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
   readonly recordAdditionalFilters = [{ label: 'Proceso', value: 'process' }];
   readonly columnasIndividuales = this.columnas(['anio', 'Año'], ['proceso', 'Proceso'], ['codigo', 'Código'], ['nombre', 'Nombre'], ['descripcion', 'Descripción']);
   readonly seccionesColumnas: ColumnVisibilityPanelSection[] = [
-    { label: 'Condiciones de versión', collapsible: true, columns: this.columnas(['editable', 'Editable'], ['pliego', 'Pliego'], ['vigente', 'Vigente'], ['oficial', 'Oficial'], ['definitiva', 'Definitiva'], ['disponible', 'Disponible']) },
+    { label: 'Propiedades de versión', collapsible: true, columns: this.columnas(['editable', 'Editable'], ['pliego', 'Registro del Pliego'], ['vigente', 'Vigente'], ['oficial', 'Oficial'], ['definitiva', 'Definitiva'], ['disponible', 'Disponible']) },
     { label: 'Versión vinculada', collapsible: true, selectionMode: 'grouped', columns: this.columnas(['vinculadaAnio', 'Año'], ['vinculadaProceso', 'Proceso'], ['vinculadaCodigo', 'Código'], ['vinculadaNombre', 'Nombre']) },
     { label: 'Vigencia de versión', collapsible: true, columns: this.columnas(['estado', 'Estado'], ['desde', 'Fecha desde'], ['hasta', 'Fecha hasta']) }
   ];
-  readonly opcionesAnio = [{ label: ANIO_DEMO, value: ANIO_DEMO }];
+  /** Los ejercicios disponibles se derivan de los registros vigentes de la sesión. */
+  readonly opcionesAnio = computed(() => [...new Set(this.rows().map(row => row.anio))]
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(anio => ({ label: anio, value: anio })));
+  /** RN-GEN-002: PMP padre se conserva como dato, pero no es un filtro seleccionable. */
+  readonly procesosFiltroSeleccionables = PROCESOS_VERSIONES_DEMO.filter(proceso => proceso.id !== 'pmp');
   readonly opcionesProceso = [
     { label: 'Todos', value: '' },
-    ...PROCESOS_VERSIONES_DEMO.map(proceso => ({ label: `${proceso.codigo} ${proceso.nombre}`, value: `${proceso.codigo} ${proceso.nombre}` })),
+    ...this.procesosFiltroSeleccionables.map(proceso => ({ label: `${proceso.codigo} ${proceso.nombre}`, value: `${proceso.codigo} ${proceso.nombre}` })),
   ];
   readonly opcionesProcesoEdicion = PROCESOS_VERSIONES_DEMO.map(proceso => ({ label: `${proceso.codigo} ${proceso.nombre}`, value: `${proceso.codigo} ${proceso.nombre}` }));
-  readonly opcionesCodigo = [{ label: 'Todos', value: '' }, { label: '1', value: '1' }, { label: '2', value: '2' }, { label: '3', value: '3' }, { label: '4', value: '4' }, { label: '5', value: '5' }];
-  readonly opcionesNombre = computed(() => [
-    { label: 'Todos', value: '' },
-    ...[...new Set(this.rows().map(row => row.nombre))].map(nombre => ({ label: nombre, value: nombre })),
-  ]);
   readonly opcionesEstado = [{ label: 'Todos', value: 'todos' }, { label: 'Activo', value: 'Activo' }, { label: 'Inactivo', value: 'Inactivo' }];
   readonly opcionesEstadoEdicion = [{ label: 'Activo', value: 'Activo' }, { label: 'Inactivo', value: 'Inactivo' }];
   readonly opcionesCondicion = [{ label: 'Todos', value: '' }, { label: 'Sí', value: 'true' }, { label: 'No', value: 'false' }];
@@ -727,47 +735,47 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
       // las versiones inactivas, incluidas las que se acabaron de desactivar.
       && (this.estado() === 'todos' || (!this.estado() ? row.estado !== 'Inactivo' : row.estado === this.estado()))
       && (!this.anio() || row.anio === this.anio())
-      && (!this.procesoFiltro() || row.proceso === this.procesoFiltro())
-      && (!this.codigoFiltro() || row.codigo === this.codigoFiltro())
-      && (!this.nombreFiltro() || row.nombre === this.nombreFiltro())
-      && condicion(row.editable, this.editableFiltro())
-      && condicion(row.pliego, this.pliegoFiltro())
-      && condicion(row.vigente, this.vigenteFiltro())
-      && condicion(row.oficial, this.oficialFiltro())
-      && condicion(row.definitiva, this.definitivaFiltro())
-      && condicion(row.disponible, this.disponibleFiltro())
+      && (!this.procesoAplicado() || row.proceso === this.procesoAplicado())
+      && (!this.codigoAplicado() || row.codigo === this.codigoAplicado())
+      && (!this.nombreAplicado() || row.nombre.toLocaleLowerCase().includes(this.nombreAplicado().trim().toLocaleLowerCase()))
+      && condicion(row.editable, this.editableAplicado())
+      && condicion(row.pliego, this.pliegoAplicado())
+      && condicion(row.vigente, this.vigenteAplicado())
+      && condicion(row.oficial, this.oficialAplicado())
+      && condicion(row.definitiva, this.definitivaAplicado())
+      && condicion(row.disponible, this.disponibleAplicado())
     );
   });
   readonly filtrosAplicados = computed(() => {
     const condicion = (etiqueta: string, valor: string) => valor ? `${etiqueta}: ${valor === 'true' ? 'Sí' : 'No'}` : null;
     return [
       this.anio() ? `Año: ${this.anio()}` : null,
-      this.procesoFiltro() ? `Proceso: ${this.procesoFiltro()}` : null,
-      this.codigoFiltro() ? `Código: ${this.codigoFiltro()}` : null,
-      this.nombreFiltro() ? `Nombre: ${this.nombreFiltro()}` : null,
+      this.procesoAplicado() ? `Proceso: ${this.procesoAplicado()}` : null,
+      this.codigoAplicado() ? `Código: ${this.codigoAplicado()}` : null,
+      this.nombreAplicado() ? `Nombre: ${this.nombreAplicado()}` : null,
       this.estado() ? `Estado: ${this.estado() === 'todos' ? 'Todos' : this.estado()}` : null,
-      condicion('Editable', this.editableFiltro()),
-      condicion('Pliego', this.pliegoFiltro()),
-      condicion('Vigente', this.vigenteFiltro()),
-      condicion('Oficial', this.oficialFiltro()),
-      condicion('Definitiva', this.definitivaFiltro()),
-      condicion('Disponible', this.disponibleFiltro()),
+      condicion('Editable', this.editableAplicado()),
+      condicion('Registro del Pliego', this.pliegoAplicado()),
+      condicion('Vigente', this.vigenteAplicado()),
+      condicion('Oficial', this.oficialAplicado()),
+      condicion('Definitiva', this.definitivaAplicado()),
+      condicion('Disponible', this.disponibleAplicado()),
     ].filter((filtro): filtro is string => Boolean(filtro));
   });
   readonly filtrosActivos = computed(() => {
     const condicion = (key: FilterKey, label: string, value: string) => value ? { key, label } : null;
     return [
-      this.anio() ? { key: 'anio' as const, label: 'Año' } : null,
-      this.procesoFiltro() ? { key: 'proceso' as const, label: 'Proceso' } : null,
-      this.codigoFiltro() ? { key: 'codigo' as const, label: 'Código' } : null,
-      this.nombreFiltro() ? { key: 'nombre' as const, label: 'Nombre' } : null,
-      this.estado() ? { key: 'estado' as const, label: 'Estado' } : null,
-      condicion('editable', 'Editable', this.editableFiltro()),
-      condicion('pliego', 'Pliego', this.pliegoFiltro()),
-      condicion('vigente', 'Vigente', this.vigenteFiltro()),
-      condicion('oficial', 'Oficial', this.oficialFiltro()),
-      condicion('definitiva', 'Definitiva', this.definitivaFiltro()),
-      condicion('disponible', 'Disponible', this.disponibleFiltro()),
+      this.anio() ? { key: 'anio' as const, label: `Año: ${this.anio()}` } : null,
+      this.procesoAplicado() ? { key: 'proceso' as const, label: `Proceso: ${this.nombreProcesoSeleccionado(this.procesoAplicado())}` } : null,
+      this.codigoAplicado() ? { key: 'codigo' as const, label: `Código: ${this.codigoAplicado()}` } : null,
+      this.nombreAplicado() ? { key: 'nombre' as const, label: `Nombre: ${this.nombreAplicado()}` } : null,
+      this.estado() ? { key: 'estado' as const, label: `Estado: ${this.estado()}` } : null,
+      condicion('editable', 'Editable', this.editableAplicado()),
+      condicion('pliego', 'Registro del Pliego', this.pliegoAplicado()),
+      condicion('vigente', 'Vigente', this.vigenteAplicado()),
+      condicion('oficial', 'Oficial', this.oficialAplicado()),
+      condicion('definitiva', 'Definitiva', this.definitivaAplicado()),
+      condicion('disponible', 'Disponible', this.disponibleAplicado()),
     ].filter((filtro): filtro is { key: FilterKey; label: string } => Boolean(filtro));
   });
   // La fila en alta se muestra para editarse, pero aún no es un registro de la
@@ -811,29 +819,31 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
   abrirFiltros(): void {
     if (this.condicionesEnEdicion()) return;
     this.snackbarVisible.set(false);
-    // La vista inicial excluye inactivos; el panel debe reflejar ese filtro implícito.
-    this.anioFiltro.set(this.anio()); this.estadoFiltro.set(this.estado());
+    this.sincronizarBorradorFiltrosConAplicados();
     this.filtrosPanelAbierto.set(true);
   }
-  cerrarFiltros(): void { if (!this.condicionesEnEdicion()) this.filtrosPanelAbierto.set(false); }
-  limpiarFiltros(): void {
+  cerrarFiltros(): void {
     if (this.condicionesEnEdicion()) return;
-    this.anioFiltro.set(ANIO_DEMO); this.procesoFiltro.set(PROCESO_ASIGNACION); this.codigoFiltro.set(''); this.nombreFiltro.set(''); this.estadoFiltro.set('Activo'); this.editableFiltro.set(''); this.pliegoFiltro.set(''); this.vigenteFiltro.set(''); this.oficialFiltro.set(''); this.definitivaFiltro.set(''); this.disponibleFiltro.set('');
-    this.pagina.set(1);
+    this.descartarCambiosFiltros();
+  }
+  descartarCambiosFiltros(): void {
+    if (this.condicionesEnEdicion()) return;
+    this.sincronizarBorradorFiltrosConAplicados();
+    this.filtrosPanelAbierto.set(false);
   }
   quitarFiltroAplicado(key: FilterKey): void {
     if (this.condicionesEnEdicion()) return;
     if (key === 'anio') { this.anio.set(''); this.anioFiltro.set(''); }
-    if (key === 'proceso') this.procesoFiltro.set('');
-    if (key === 'codigo') this.codigoFiltro.set('');
-    if (key === 'nombre') this.nombreFiltro.set('');
+    if (key === 'proceso') { this.procesoAplicado.set(''); this.procesoFiltro.set(''); }
+    if (key === 'codigo') { this.codigoAplicado.set(''); this.codigoFiltro.set(''); }
+    if (key === 'nombre') { this.nombreAplicado.set(''); this.nombreFiltro.set(''); }
     if (key === 'estado') { this.estado.set(''); this.estadoFiltro.set(''); }
-    if (key === 'editable') this.editableFiltro.set('');
-    if (key === 'pliego') this.pliegoFiltro.set('');
-    if (key === 'vigente') this.vigenteFiltro.set('');
-    if (key === 'oficial') this.oficialFiltro.set('');
-    if (key === 'definitiva') this.definitivaFiltro.set('');
-    if (key === 'disponible') this.disponibleFiltro.set('');
+    if (key === 'editable') { this.editableAplicado.set(''); this.editableFiltro.set(''); }
+    if (key === 'pliego') { this.pliegoAplicado.set(''); this.pliegoFiltro.set(''); }
+    if (key === 'vigente') { this.vigenteAplicado.set(''); this.vigenteFiltro.set(''); }
+    if (key === 'oficial') { this.oficialAplicado.set(''); this.oficialFiltro.set(''); }
+    if (key === 'definitiva') { this.definitivaAplicado.set(''); this.definitivaFiltro.set(''); }
+    if (key === 'disponible') { this.disponibleAplicado.set(''); this.disponibleFiltro.set(''); }
     this.pagina.set(1);
     this.persistirFiltros();
   }
@@ -842,8 +852,25 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
     (['anio', 'proceso', 'codigo', 'nombre', 'estado', 'editable', 'pliego', 'vigente', 'oficial', 'definitiva', 'disponible'] as FilterKey[])
       .forEach(key => this.quitarFiltroAplicado(key));
   }
-  aplicarFiltros(): void { if (this.condicionesEnEdicion()) return; this.snackbarVisible.set(false); this.anio.set(this.anioFiltro()); this.estado.set(this.estadoFiltro()); this.pagina.set(1); this.persistirFiltros(); this.cerrarFiltros(); }
-  cambiarProcesoFiltro(value: string): void { if (this.condicionesEnEdicion()) return; this.procesoFiltro.set(value); this.pagina.set(1); }
+  aplicarFiltros(): void {
+    if (this.condicionesEnEdicion()) return;
+    this.snackbarVisible.set(false);
+    this.anio.set(this.anioFiltro()); this.estado.set(this.estadoFiltro());
+    const proceso = this.normalizarProcesoFiltro(this.procesoFiltro());
+    const codigo = this.normalizarCodigoFiltro(this.codigoFiltro());
+    this.procesoFiltro.set(proceso); this.procesoAplicado.set(proceso); this.codigoFiltro.set(codigo); this.codigoAplicado.set(codigo); this.nombreAplicado.set(this.nombreFiltro());
+    this.editableAplicado.set(this.editableFiltro()); this.pliegoAplicado.set(this.pliegoFiltro()); this.vigenteAplicado.set(this.vigenteFiltro()); this.oficialAplicado.set(this.oficialFiltro()); this.definitivaAplicado.set(this.definitivaFiltro()); this.disponibleAplicado.set(this.disponibleFiltro());
+    this.pagina.set(1);
+    this.persistirFiltros();
+    this.filtrosPanelAbierto.set(false);
+  }
+  cambiarProcesoFiltro(value: string): void { if (!this.condicionesEnEdicion()) this.procesoFiltro.set(this.normalizarProcesoFiltro(value)); }
+  cambiarCodigoFiltro(value: string | number | string[]): void {
+    if (!this.condicionesEnEdicion()) this.codigoFiltro.set(this.normalizarCodigoFiltro(value));
+  }
+  cambiarNombreFiltro(value: string | number | string[]): void {
+    if (!this.condicionesEnEdicion()) this.nombreFiltro.set(String(value ?? ''));
+  }
   cambiarPagina(delta: number): void { if (this.condicionesEnEdicion()) return; this.pagina.set(Math.min(this.totalPaginas(), Math.max(1, this.pagina() + delta))); }
   cambiarFilasPorPagina(value: number): void { if (this.condicionesEnEdicion()) return; this.filasPorPagina.set(value); this.pagina.set(1); }
   agregarFiltroDocumento(filter: string): void { if (filter === 'system') this.documentExtraFilterVisible.set(true); }
@@ -871,7 +898,7 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
       for (const key of MIGRATABLE_LOCAL_STORAGE_KEYS) localStorage.setItem(key, JSON.stringify(structuredClone(base)));
     }
     this.filaNueva.set(null); this.draft.set(null); this.editingId.set(null); this.selectedIds.set(new Set());
-    this.limpiarFiltros();
+    this.restablecerFiltrosIniciales();
     this.editError.set(''); this.search.set(''); this.anio.set(ANIO_DEMO); this.estado.set('Activo');
     this.borrarFiltrosPersistidos();
     // El reinicio también recupera la vista inicial de la grilla: sin Descripción
@@ -923,8 +950,8 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
   private persistirFiltros(): void {
     if (typeof sessionStorage === 'undefined') return;
     const filtros: CatalogFilters = {
-      anio: this.anio(), proceso: this.procesoFiltro(), codigo: this.codigoFiltro(), nombre: this.nombreFiltro(), estado: this.estado(),
-      editable: this.editableFiltro(), pliego: this.pliegoFiltro(), vigente: this.vigenteFiltro(), oficial: this.oficialFiltro(), definitiva: this.definitivaFiltro(), disponible: this.disponibleFiltro(),
+      anio: this.anio(), proceso: this.procesoAplicado(), codigo: this.codigoAplicado(), nombre: this.nombreAplicado(), estado: this.estado(),
+      editable: this.editableAplicado(), pliego: this.pliegoAplicado(), vigente: this.vigenteAplicado(), oficial: this.oficialAplicado(), definitiva: this.definitivaAplicado(), disponible: this.disponibleAplicado(),
     };
     sessionStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filtros));
   }
@@ -933,9 +960,9 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
     try {
       const filtros = JSON.parse(sessionStorage.getItem(FILTERS_STORAGE_KEY) ?? 'null') as CatalogFilters | null;
       if (!filtros) return;
-      const proceso = normalizarProcesoDemo(filtros.proceso);
-      this.anio.set(filtros.anio); this.anioFiltro.set(filtros.anio); this.procesoFiltro.set(proceso); this.codigoFiltro.set(filtros.codigo); this.nombreFiltro.set(filtros.nombre); this.estado.set(filtros.estado); this.estadoFiltro.set(filtros.estado);
-      this.editableFiltro.set(filtros.editable); this.pliegoFiltro.set(filtros.pliego); this.vigenteFiltro.set(filtros.vigente); this.oficialFiltro.set(filtros.oficial); this.definitivaFiltro.set(filtros.definitiva); this.disponibleFiltro.set(filtros.disponible);
+      const proceso = this.normalizarProcesoFiltro(filtros.proceso);
+      this.anio.set(filtros.anio); this.anioFiltro.set(filtros.anio); this.procesoAplicado.set(proceso); this.procesoFiltro.set(proceso); this.codigoAplicado.set(filtros.codigo); this.codigoFiltro.set(filtros.codigo); this.nombreAplicado.set(filtros.nombre); this.nombreFiltro.set(filtros.nombre); this.estado.set(filtros.estado); this.estadoFiltro.set(filtros.estado);
+      this.editableAplicado.set(filtros.editable); this.editableFiltro.set(filtros.editable); this.pliegoAplicado.set(filtros.pliego); this.pliegoFiltro.set(filtros.pliego); this.vigenteAplicado.set(filtros.vigente); this.vigenteFiltro.set(filtros.vigente); this.oficialAplicado.set(filtros.oficial); this.oficialFiltro.set(filtros.oficial); this.definitivaAplicado.set(filtros.definitiva); this.definitivaFiltro.set(filtros.definitiva); this.disponibleAplicado.set(filtros.disponible); this.disponibleFiltro.set(filtros.disponible);
       if (proceso !== filtros.proceso) this.persistirFiltros();
     } catch { this.borrarFiltrosPersistidos(); }
   }
@@ -945,9 +972,27 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
   private aplicarFiltrosDeRegistro(anio: string, proceso: string): void {
     this.anio.set(anio);
     this.anioFiltro.set(anio);
+    this.procesoAplicado.set(proceso);
     this.procesoFiltro.set(proceso);
     this.pagina.set(1);
     this.persistirFiltros();
+  }
+  private sincronizarBorradorFiltrosConAplicados(): void {
+    this.anioFiltro.set(this.anio()); this.procesoFiltro.set(this.procesoAplicado()); this.codigoFiltro.set(this.codigoAplicado()); this.nombreFiltro.set(this.nombreAplicado()); this.estadoFiltro.set(this.estado());
+    this.editableFiltro.set(this.editableAplicado()); this.pliegoFiltro.set(this.pliegoAplicado()); this.vigenteFiltro.set(this.vigenteAplicado()); this.oficialFiltro.set(this.oficialAplicado()); this.definitivaFiltro.set(this.definitivaAplicado()); this.disponibleFiltro.set(this.disponibleAplicado());
+  }
+  private normalizarProcesoFiltro(proceso: string): string {
+    const normalizado = normalizarProcesoDemo(proceso);
+    return normalizado === 'M02.01.02.01 Programación Multianual Presupuestaria - PMP' ? '' : normalizado;
+  }
+  private normalizarCodigoFiltro(codigo: string | number | string[]): string {
+    return String(codigo ?? '').replace(/\D/g, '');
+  }
+  private restablecerFiltrosIniciales(): void {
+    this.anio.set(ANIO_DEMO); this.estado.set('Activo'); this.procesoAplicado.set(PROCESO_ASIGNACION); this.codigoAplicado.set(''); this.nombreAplicado.set('');
+    this.editableAplicado.set(''); this.pliegoAplicado.set(''); this.vigenteAplicado.set(''); this.oficialAplicado.set(''); this.definitivaAplicado.set(''); this.disponibleAplicado.set('');
+    this.sincronizarBorradorFiltrosConAplicados();
+    this.pagina.set(1);
   }
   private leerFilasPersistidas(): VersionRow[] | null {
     const sesion = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_STORAGE_KEY) : null;
@@ -967,6 +1012,7 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
   }
   readonly condicionesVisibles = computed<ConditionKey[]>(() => CONDITION_KEYS.filter(key => this.columnaVisible(key)));
   readonly vinculadasVisibles = computed(() => ['vinculadaAnio', 'vinculadaProceso', 'vinculadaCodigo', 'vinculadaNombre'].filter(key => this.columnaVisible(key)));
+  readonly vigenciaVisibles = computed(() => ['estado', 'desde', 'hasta'].filter(key => this.columnaVisible(key)));
   readonly anchoGrillaPx = computed(() => {
     const bases: Array<[string, number]> = [
       ['anio', 70], ['proceso', 285], ['codigo', 64], ['nombre', 315], ['descripcion', 320],
@@ -977,7 +1023,11 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
     const anchoVinculadas = this.vinculadasVisibles().reduce((total, key) => total + this.anchoColumnaVinculadaPx(key), 0);
     return anchoGeneral + anchoCondiciones + anchoVinculadas + 112;
   });
-  etiquetaColumna(key: string): string { return ({ editable: 'Editable', pliego: 'Pliego', vigente: 'Vigente', oficial: 'Oficial', definitiva: 'Definitiva', disponible: 'Disponible', vinculadaAnio: 'Año', vinculadaProceso: 'Proceso', vinculadaCodigo: 'Código', vinculadaNombre: 'Nombre' } as Record<string, string>)[key] ?? key; }
+  etiquetaColumna(key: string): string { return ({ editable: 'Editable', pliego: 'Registro del Pliego', vigente: 'Vigente', oficial: 'Oficial', definitiva: 'Definitiva', disponible: 'Disponible', vinculadaAnio: 'Año', vinculadaProceso: 'Proceso', vinculadaCodigo: 'Código', vinculadaNombre: 'Nombre', estado: 'Estado', desde: 'Fecha desde', hasta: 'Fecha hasta' } as Record<string, string>)[key] ?? key; }
+  anchoColumnaVigenciaPx(key: string): number { return ({ estado: 170, desde: 120, hasta: 120 } as Record<string, number>)[key] ?? 0; }
+  private nombreProcesoSeleccionado(proceso: string): string {
+    return PROCESOS_VERSIONES_DEMO.find(item => `${item.codigo} ${item.nombre}` === proceso)?.nombre ?? proceso;
+  }
   anchoColumnaVinculadaPx(key: string): number { return ({ vinculadaAnio: 80, vinculadaProceso: 300, vinculadaCodigo: 120, vinculadaNombre: 300 } as Record<string, number>)[key] ?? 0; }
   anchoColumnaVinculada(key: string): string { return `px-siaf-md text-left${key === 'vinculadaNombre' ? ' border-r border-[var(--sys-color-divider-strong)]' : ''}`; }
   claseCeldaVinculada(key: string): string { return `min-w-0 px-siaf-sm${key === 'vinculadaProceso' ? ' whitespace-normal leading-[normal]' : ''}${key === 'vinculadaNombre' ? ' border-r border-[var(--sys-color-divider-strong)] align-top' : ''}`; }
@@ -1011,14 +1061,17 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
     const checked = (event.target as HTMLInputElement).checked;
     const draft = this.borradorCondiciones();
     if (!draft) return;
-    if (condition === 'disponible' && checked && draft.editable) {
-      this.errorCondiciones.set('Disponible no puede marcarse mientras Editable esté seleccionado.');
+    const incompatibles: ConditionKey[] = ['disponible', 'oficial', 'definitiva'];
+    const conflicto = checked && (
+      (condition === 'editable' && incompatibles.some(key => draft[key]))
+      || (incompatibles.includes(condition) && draft.editable)
+    );
+    if (conflicto) {
+      this.errorCondiciones.set(MENSAJE_INCOMPATIBILIDAD_EDITABLE);
       (event.target as HTMLInputElement).checked = false;
       return;
     }
     const next = { ...draft, [condition]: checked } as ConditionDraft;
-    // La misma regla del formulario: Editable y Disponible son excluyentes.
-    if (condition === 'editable' && checked) next.disponible = false;
     this.borradorCondiciones.set(next);
     this.errorCondiciones.set('');
   }
@@ -1045,6 +1098,7 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
     this.confirmacionCancelacionCondicionesAbierta.set(false);
     this.finalizarEdicionCondiciones();
   }
+  cerrarErrorCondiciones(): void { this.errorCondiciones.set(''); }
   cerrarConfirmacionGrabacionCondiciones(): void { this.confirmacionGrabacionCondicionesAbierta.set(false); }
   confirmarGrabacionCondiciones(): void {
     const id = this.filaEditandoCondiciones();
@@ -1075,10 +1129,10 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
       this.persistirRows(nextRows);
       this.rows.set(nextRows);
       this.finalizarEdicionCondiciones();
-      this.mensajeSnackbar.set('Condiciones de versión actualizadas con éxito');
+      this.mensajeSnackbar.set('Propiedades de versión actualizadas con éxito');
       this.snackbarVisible.set(true);
     } catch {
-      this.errorCondiciones.set('No se pudieron grabar las condiciones. Intente nuevamente.');
+      this.errorCondiciones.set('No se pudieron grabar las propiedades de versión. Intente nuevamente.');
     } finally {
       this.guardandoCondiciones.set(false);
       this.filaGuardandoCondiciones.set(null);
@@ -1091,7 +1145,7 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
     this.conditionEditLock.setLocked(false);
   }
   private validarCondicionesDeFila(row: VersionRow): string {
-    if (row.disponible && row.editable) return 'Disponible no puede marcarse mientras Editable esté seleccionado.';
+    if (row.editable && (row.disponible || row.oficial || row.definitiva)) return MENSAJE_INCOMPATIBILIDAD_EDITABLE;
     for (const [condicion, etiqueta] of [['oficial', 'Oficial'], ['definitiva', 'Definitiva'], ['disponible', 'Disponible'], ['vigente', 'Vigente']] as const) {
       const conflicto = this.rows().find(other => other.id !== row.id && other.anio === row.anio && other.proceso === row.proceso && other[condicion]);
       if (row[condicion] && conflicto) return `No se puede guardar: la versión ${conflicto.codigo} ya tiene la condición ${etiqueta} para el año ${row.anio} y el proceso seleccionado.`;

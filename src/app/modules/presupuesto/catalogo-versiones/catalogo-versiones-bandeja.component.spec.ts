@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { PROCESO_ASIGNACION, PROCESO_FORMULACION, PROCESO_PROGRAMACION_UE } from './catalogo-versiones-demo.data';
+import { PROCESO_ASIGNACION, PROCESO_FORMULACION, PROCESO_PROGRAMACION_PMP, PROCESO_PROGRAMACION_UE } from './catalogo-versiones-demo.data';
 import { CatalogoVersionesBandejaComponent } from './catalogo-versiones-bandeja.component';
 
 const FILTERS_STORAGE_KEY = 'siaf.catalogo-versiones.filters.v1';
@@ -55,12 +55,107 @@ describe('CatalogoVersionesBandejaComponent', () => {
     expect(sessionStorage.getItem(FILTERS_STORAGE_KEY)).toBeNull();
   });
 
+  it('muestra únicamente los tres procesos de último nivel en el filtro Proceso', async () => {
+    const component = await crearComponente();
+
+    expect(component.opcionesProceso.map(opcion => opcion.value)).toEqual([
+      '',
+      PROCESO_ASIGNACION,
+      PROCESO_PROGRAMACION_UE,
+      PROCESO_FORMULACION,
+    ]);
+    expect(component.opcionesProceso.some(opcion => opcion.value === PROCESO_PROGRAMACION_PMP)).toBeFalse();
+  });
+
+  it('normaliza un filtro persistido del proceso padre hacia Todos', async () => {
+    sessionStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({
+      anio: '2027', proceso: PROCESO_PROGRAMACION_PMP, codigo: '', nombre: '', estado: 'Activo',
+      editable: '', pliego: '', vigente: '', oficial: '', definitiva: '', disponible: '',
+    }));
+
+    const component = await crearComponente();
+
+    expect(component.procesoAplicado()).toBe('');
+    expect(component.procesoFiltro()).toBe('');
+    expect(JSON.parse(sessionStorage.getItem(FILTERS_STORAGE_KEY)!).proceso).toBe('');
+  });
+
+  it('mantiene Proceso y Estado como borradores hasta aplicar la búsqueda', async () => {
+    const component = await crearComponente();
+    const filasAntes = component.persistedFilteredRows().map(row => row.id);
+    const tagsAntes = component.filtrosActivos().map(filtro => filtro.label);
+
+    component.abrirFiltros();
+    component.cambiarProcesoFiltro(PROCESO_PROGRAMACION_UE);
+    component.estadoFiltro.set('Inactivo');
+
+    expect(component.persistedFilteredRows().map(row => row.id)).toEqual(filasAntes);
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toEqual(tagsAntes);
+
+    component.aplicarFiltros();
+
+    expect(component.procesoAplicado()).toBe(PROCESO_PROGRAMACION_UE);
+    expect(component.estado()).toBe('Inactivo');
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toContain('Estado: Inactivo');
+  });
+
+  it('descarta el borrador de Búsqueda al cancelar o cerrar el panel', async () => {
+    const component = await crearComponente();
+
+    component.abrirFiltros();
+    component.cambiarProcesoFiltro(PROCESO_PROGRAMACION_UE);
+    component.estadoFiltro.set('Inactivo');
+    component.descartarCambiosFiltros();
+
+    expect(component.filtrosPanelAbierto()).toBeFalse();
+    expect(component.procesoFiltro()).toBe(PROCESO_ASIGNACION);
+    expect(component.estadoFiltro()).toBe('Activo');
+    expect(component.procesoAplicado()).toBe(PROCESO_ASIGNACION);
+    expect(component.estado()).toBe('Activo');
+
+    component.abrirFiltros();
+    component.cambiarProcesoFiltro(PROCESO_PROGRAMACION_UE);
+    component.cerrarFiltros();
+
+    expect(component.procesoFiltro()).toBe(PROCESO_ASIGNACION);
+    expect(component.procesoAplicado()).toBe(PROCESO_ASIGNACION);
+  });
+
+  it('acepta solo dígitos en Código y no aplica el borrador hasta confirmar la búsqueda', async () => {
+    const component = await crearComponente();
+    const tagsAntes = component.filtrosActivos().map(filtro => filtro.label);
+
+    component.abrirFiltros();
+    component.cambiarCodigoFiltro('ABC123');
+    expect(component.codigoFiltro()).toBe('123');
+    component.cambiarCodigoFiltro('A-0 2.7');
+    expect(component.codigoFiltro()).toBe('027');
+    component.cambiarCodigoFiltro('027');
+    expect(component.codigoFiltro()).toBe('027');
+    component.cambiarNombreFiltro('versión actualizada');
+
+    expect(component.nombreFiltro()).toBe('versión actualizada');
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toEqual(tagsAntes);
+
+    component.aplicarFiltros();
+
+    expect(component.codigoAplicado()).toBe('027');
+    expect(component.nombreAplicado()).toBe('versión actualizada');
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toContain('Código: 027');
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toContain('Nombre: versión actualizada');
+    expect(component.persistedFilteredRows()).toHaveSize(0);
+  });
+
   it('permite retirar chips individuales y borrar los filtros aplicados', async () => {
     const component = await crearComponente();
 
-    expect(component.filtrosActivos().map(filtro => filtro.label)).toEqual(['Año', 'Proceso', 'Estado']);
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toEqual([
+      'Año: 2027',
+      'Proceso: Programación Multianual Presupuestaria (DGPP – MEF) - APM',
+      'Estado: Activo',
+    ]);
     component.quitarFiltroAplicado('proceso');
-    expect(component.filtrosActivos().map(filtro => filtro.label)).toEqual(['Año', 'Estado']);
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toEqual(['Año: 2027', 'Estado: Activo']);
 
     component.borrarFiltrosAplicados();
     expect(component.filtrosActivos()).toEqual([]);
@@ -119,11 +214,24 @@ describe('CatalogoVersionesBandejaComponent', () => {
 
     expect(component.procesoFiltro()).toBe(PROCESO_PROGRAMACION_UE);
     expect(component.anio()).toBe('2028');
+    expect(component.opcionesAnio().map(opcion => opcion.value)).toEqual(['2027', '2028']);
     expect(component.filtrosAplicados()).toContain(`Proceso: ${PROCESO_PROGRAMACION_UE}`);
     expect(component.persistedFilteredRows().map(row => row.id)).toEqual([99]);
     expect(component.pagina()).toBe(1);
     expect(JSON.parse(sessionStorage.getItem(FILTERS_STORAGE_KEY)!).proceso).toBe(PROCESO_PROGRAMACION_UE);
     expect(JSON.parse(sessionStorage.getItem(FILTERS_STORAGE_KEY)!).anio).toBe('2028');
+
+    component.abrirFiltros();
+    component.anioFiltro.set('2027');
+    component.cambiarProcesoFiltro('');
+    component.aplicarFiltros();
+    expect(component.persistedFilteredRows()).toHaveSize(4);
+
+    component.abrirFiltros();
+    component.anioFiltro.set('2028');
+    component.cambiarProcesoFiltro(PROCESO_PROGRAMACION_UE);
+    component.aplicarFiltros();
+    expect(component.persistedFilteredRows().map(row => row.id)).toEqual([99]);
   });
 
   it('muestra las versiones APM al volver de una alta APM y precarga el panel con ese proceso', async () => {
@@ -199,6 +307,49 @@ describe('CatalogoVersionesBandejaComponent', () => {
     component.confirmarCancelacionCondiciones();
     expect(component.condicionesEnEdicion()).toBeFalse();
     expect(component.rows()[0].vigente).toBeFalse();
+  });
+
+  it('permite editar propiedades en una sola fila a la vez', async () => {
+    const component = await crearComponente();
+    const [primera, segunda] = component.rows();
+
+    component.alternarEdicionCondiciones(primera, new MouseEvent('click'));
+    component.alternarEdicionCondiciones(segunda, new MouseEvent('click'));
+
+    expect(component.esEdicionCondiciones(primera.id)).toBeTrue();
+    expect(component.esEdicionCondiciones(segunda.id)).toBeFalse();
+    expect(component.puedeEditarCondiciones(segunda)).toBeFalse();
+  });
+
+  it('impide la incompatibilidad Editable con Disponible, Oficial y Definitiva en ambos sentidos', async () => {
+    const component = await crearComponente();
+    const row = component.rows()[0];
+    const evento = (checked: boolean) => ({ target: { checked }, stopPropagation: () => undefined } as unknown as Event);
+    component.alternarEdicionCondiciones(row, new MouseEvent('click'));
+
+    component.borradorCondiciones.set({ ...row, editable: false, disponible: true });
+    component.actualizarCondicionDeFila(row, 'editable', evento(true));
+    expect(component.borradorCondiciones()?.editable).toBeFalse();
+    expect(component.borradorCondiciones()?.disponible).toBeTrue();
+    expect(component.errorCondiciones()).toBe('La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.');
+    component.cerrarErrorCondiciones();
+    expect(component.errorCondiciones()).toBe('');
+    expect(component.esEdicionCondiciones(row.id)).toBeTrue();
+    expect(component.borradorCondiciones()?.disponible).toBeTrue();
+    component.actualizarCondicionDeFila(row, 'editable', evento(true));
+    expect(component.errorCondiciones()).toBe('La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.');
+
+    component.borradorCondiciones.set({ ...row, editable: true, disponible: false, oficial: false, definitiva: false });
+    component.actualizarCondicionDeFila(row, 'oficial', evento(true));
+    expect(component.borradorCondiciones()?.editable).toBeTrue();
+    expect(component.borradorCondiciones()?.oficial).toBeFalse();
+    expect(component.errorCondiciones()).toBe('La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.');
+
+    component.borradorCondiciones.set({ ...row, editable: false, oficial: true, definitiva: true, disponible: true });
+    expect(component.errorCondiciones()).toBe('La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.');
+    expect(component.borradorCondiciones()?.oficial).toBeTrue();
+    expect(component.borradorCondiciones()?.definitiva).toBeTrue();
+    expect(component.borradorCondiciones()?.disponible).toBeTrue();
   });
 
   it('mantiene el bloqueo tras una validación fallida y lo libera al grabar', async () => {

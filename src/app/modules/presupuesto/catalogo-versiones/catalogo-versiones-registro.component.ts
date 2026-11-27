@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
@@ -21,6 +21,7 @@ type ProcesoDemo = { id: string; codigo: string; nombre: string };
 type VersionVinculadaDemo = { id: string; anio: string; proceso: string; codigo: string; nombre: string };
 type RegistroVersionState = { id: number; anio: string; proceso: string; codigo: string; nombre: string; descripcion: string; editable: boolean; pliego: boolean; vigente: boolean; oficial: boolean; definitiva: boolean; disponible: boolean; estado: string; desde: string; hasta: string; auditadoEn: string; vinculada?: { anio: string; proceso: string; codigo: string; nombre: string; }; };
 const SESSION_STORAGE_KEY = 'siaf.catalogo-versiones.session.v1';
+const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.';
 
 @Component({
   selector: 'siaf-catalogo-versiones-registro',
@@ -29,7 +30,7 @@ const SESSION_STORAGE_KEY = 'siaf.catalogo-versiones.session.v1';
   template: `
     <main class="min-h-[calc(100vh-56px)] overflow-x-hidden bg-[var(--sys-color-bg-surfaces-surface-lowest)] text-text">
       <siaf-breadcrumb [items]="breadcrumbs" />
-      <siaf-page-header title="CONFIGURACIÓN DE VERSIONES" />
+      <siaf-page-header title="CONFIGURACIÓN DE VERSIONES POR PROCESO PRESUPUESTARIO" />
 
       <section class="w-full p-siaf-md">
         <article class="w-full rounded-siaf-md bg-surface p-siaf-md">
@@ -49,10 +50,16 @@ const SESSION_STORAGE_KEY = 'siaf.catalogo-versiones.session.v1';
 
           <div class="mt-siaf-lg grid gap-siaf-lg">
             @if (mensajeValidacion()) {
-              <siaf-alert tone="error" [title]="mensajeValidacion()" />
+              <siaf-alert
+                data-msg-012
+                tone="error"
+                [title]="mensajeValidacion()"
+                [description]="descripcionMensajeValidacion()"
+                [showClose]="esMensajeCamposObligatorios() || esMensajeIncompatibilidadEditable()"
+                (closed)="cerrarMensajeValidacion()"
+              />
             }
             <section class="grid gap-siaf-md">
-              <h3 class="m-0 text-sm font-bold uppercase text-text">Datos de versión</h3>
               <div class="max-w-[294px]"><siaf-input label="Año" [required]="true" [autoSuccess]="false" [disabled]="esEdicion" [error]="errorAnio()" [value]="anio()" (valueChange)="cambiarAnio($any($event))" (blurred)="validarAnioAlSalir()" /></div>
               @if (procesoSeleccionado()) {
                 <section class="grid gap-siaf-md">
@@ -78,8 +85,16 @@ const SESSION_STORAGE_KEY = 'siaf.catalogo-versiones.session.v1';
                   </div>
                 </section>
               } @else {
-                <empty-section title="Proceso" message="No se ha seleccionado ningún proceso. Haga clic en el botón para realizar una selección." (actionClicked)="abrirSelectorProceso()" />
+                <div
+                  class="rounded-siaf-sm"
+                  [class.border-2]="errorProceso()"
+                  [class.border-[var(--sys-color-border-feedback-danger)]]="errorProceso()"
+                  [attr.aria-invalid]="errorProceso() ? 'true' : null"
+                >
+                  <empty-section title="Proceso" message="No se ha seleccionado ningún proceso. Haga clic en el botón para realizar una selección." (actionClicked)="abrirSelectorProceso()" />
+                </div>
               }
+              <h3 class="m-0 text-sm font-bold uppercase text-text">Datos de versión</h3>
               <div class="grid gap-siaf-lg md:grid-cols-3">
                 <siaf-input class="md:col-span-1" label="Código" [required]="true" [autoSuccess]="false" [disabled]="esEdicion || !procesoSeleccionado()" [error]="errorCodigo()" [value]="codigo()" (valueChange)="cambiarCodigo($any($event))" (blurred)="validarCodigoAlSalir()" />
                 <siaf-input class="md:col-span-2" label="Nombre" [required]="true" [autoSuccess]="false" [disabled]="!procesoSeleccionado() || edicionInactiva()" [error]="errorNombre()" [value]="nombre()" (valueChange)="cambiarNombre($any($event))" />
@@ -88,15 +103,15 @@ const SESSION_STORAGE_KEY = 'siaf.catalogo-versiones.session.v1';
             </section>
 
             <section class="grid gap-siaf-md">
-              <h3 class="m-0 text-sm font-bold uppercase text-text">Condiciones de versión</h3>
+              <h3 class="m-0 text-sm font-bold uppercase text-text">Propiedades de versión</h3>
               <div class="grid grid-cols-1 gap-siaf-xs sm:grid-cols-2 lg:grid-cols-3 lg:gap-siaf-lg 2xl:grid-cols-6">
                 <siaf-checkbox label="Editable" [checked]="editable()" [disabled]="edicionInactiva()" (checkedChange)="cambiarEditable($event)" />
-                <siaf-checkbox label="Pliego" [checked]="pliego()" [disabled]="edicionInactiva()" (checkedChange)="pliego.set($event)" />
+                <siaf-checkbox label="Registro del Pliego" [checked]="pliego()" [disabled]="edicionInactiva()" (checkedChange)="pliego.set($event)" />
                 <siaf-checkbox label="Vigente" [checked]="vigente()" [disabled]="edicionInactiva()" (checkedChange)="vigente.set($event)" />
-                <siaf-checkbox label="Oficial" [checked]="oficial()" [disabled]="edicionInactiva()" (checkedChange)="oficial.set($event)" />
-                <siaf-checkbox label="Definitiva" [checked]="definitiva()" [disabled]="edicionInactiva()" (checkedChange)="definitiva.set($event)" />
+                <siaf-checkbox label="Oficial" [checked]="oficial()" [disabled]="edicionInactiva()" (checkedChange)="cambiarOficial($event)" />
+                <siaf-checkbox label="Definitiva" [checked]="definitiva()" [disabled]="edicionInactiva()" (checkedChange)="cambiarDefinitiva($event)" />
                 <div>
-                  <siaf-checkbox label="Disponible" [checked]="disponible()" [disabled]="editable() || edicionInactiva()" (checkedChange)="cambiarDisponible($event)" />
+                  <siaf-checkbox label="Disponible" [checked]="disponible()" [disabled]="edicionInactiva()" (checkedChange)="cambiarDisponible($event)" />
                 </div>
               </div>
             </section>
@@ -144,7 +159,7 @@ const SESSION_STORAGE_KEY = 'siaf.catalogo-versiones.session.v1';
         [showTopPagination]="true"
         [showRowsPerPage]="true"
         [pageSize]="10"
-        [totalItems]="procesos.length"
+        [totalItems]="procesosSeleccionables.length"
         [totalPages]="1"
         (searchChange)="busquedaProceso.set($event)"
         (selectionChange)="procesoTemporalIds.set($event)"
@@ -258,16 +273,26 @@ export class CatalogoVersionesRegistroComponent {
     this.title.setTitle('Catálogo de Versiones · SIAF-RP');
   }
 
+  @HostListener('document:pointerdown', ['$event'])
+  @HostListener('document:focusin', ['$event'])
+  ocultarMsg012AnteInteraccion(event: Event): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest('[data-msg-012]')) return;
+    this.limpiarMarcasObligatorios();
+  }
+
   readonly breadcrumbs = [
     { label: 'Inicio', href: '/panel' },
     { label: 'Clasificadores y catálogos' },
     { label: 'Catálogos' },
-    { label: 'Catálogo de versiones de presupuesto', href: '/procesos/catalogo-versiones' },
-    { label: 'Configuración de versiones', href: '/procesos/catalogo-versiones' },
-    { label: this.esEdicion ? 'Editar registro de versión' : 'Agregar registro de versión' },
+    { label: 'CATÁLOGO DE VERSIONES POR PROCESO PRESUPUESTARIO', href: '/procesos/catalogo-versiones' },
+    { label: 'Configuración de versiones por proceso presupuestario', href: '/procesos/catalogo-versiones' },
+    { label: this.esEdicion ? 'Editar registro' : 'Agregar registro' },
   ];
   readonly estados = [{ label: 'Activo', value: 'activo' }, { label: 'Inactivo', value: 'inactivo' }];
   readonly procesos: ProcesoDemo[] = PROCESOS_VERSIONES_DEMO;
+  /** RN-GEN-002: el proceso PMP padre se conserva como dato, pero no es seleccionable. */
+  readonly procesosSeleccionables = this.procesos.filter(proceso => proceso.id !== 'pmp');
   readonly columnasProceso: SelectionColumn<ProcesoDemo>[] = [
     { key: 'codigo', label: 'Código', widthClass: 'w-40' },
     { key: 'nombre', label: 'Nombre' },
@@ -284,6 +309,7 @@ export class CatalogoVersionesRegistroComponent {
   readonly confirmacionCancelacionAbierta = signal(false);
   readonly grabando = signal(false);
   readonly intentoGrabacion = signal(false);
+  readonly mostrarErroresObligatorios = signal(false);
   readonly anioValidado = signal(false);
   readonly codigoValidado = signal(false);
   readonly mensajeValidacion = signal('');
@@ -304,7 +330,9 @@ export class CatalogoVersionesRegistroComponent {
   readonly descripcionConfirmacionCancelacion = computed(() => this.esEdicion ? 'Se perderán los cambios realizados.' : 'Se perderán los datos ingresados.');
   readonly procesosFiltrados = computed(() => {
     const termino = this.busquedaProceso().trim().toLowerCase();
-    return !termino ? this.procesos : this.procesos.filter(({ codigo, nombre }) => `${codigo} ${nombre}`.toLowerCase().includes(termino));
+    return !termino
+      ? this.procesosSeleccionables
+      : this.procesosSeleccionables.filter(({ codigo, nombre }) => `${codigo} ${nombre}`.toLowerCase().includes(termino));
   });
   readonly camposProcesoSeleccionado = computed<SummaryCardField[]>(() => {
     const proceso = this.procesoSeleccionado();
@@ -346,10 +374,19 @@ export class CatalogoVersionesRegistroComponent {
   readonly definitiva = signal(this.registroEdicion?.definitiva ?? false);
   readonly disponible = signal(this.registroEdicion?.disponible ?? false);
   readonly estado = signal(this.registroEdicion?.estado.toLowerCase() ?? 'activo');
-  readonly edicionInactiva = computed(() => this.esEdicion && this.registroEdicion?.estado === 'Inactivo' && this.estado() === 'inactivo');
+  // Durante una baja, el único control editable es Estado. Esto aplica tanto
+  // a una versión que ya estaba inactiva como a una activa recién cambiada a
+  // Inactivo, antes de grabar.
+  readonly edicionInactiva = computed(() => this.esEdicion && this.estado() === 'inactivo');
   readonly fechaDesde = signal(this.fechaParaInput(this.registroEdicion?.desde) ?? '');
   readonly fechaHasta = signal(this.fechaParaInput(this.registroEdicion?.hasta) ?? '');
   readonly fechaHastaPendienteDeCierre = computed(() =>
+    this.esEdicion
+    && this.registroEdicion?.estado === 'Activo'
+    && this.estado() === 'inactivo'
+  );
+  /** Una inactivación conserva la instantánea original y solo cambia su estado. */
+  readonly esInactivacion = computed(() =>
     this.esEdicion
     && this.registroEdicion?.estado === 'Activo'
     && this.estado() === 'inactivo'
@@ -359,32 +396,40 @@ export class CatalogoVersionesRegistroComponent {
     && this.registroEdicion?.estado === 'Inactivo'
     && this.estado() === 'activo'
   );
-  readonly condicionesDeInactivacion = computed(() => [
-    ...(this.vigente() ? ['Vigente'] : []),
-    ...(this.oficial() ? ['Oficial'] : []),
-    ...(this.definitiva() ? ['Definitiva'] : []),
-    ...(this.disponible() ? ['Disponible'] : []),
-  ]);
+  readonly condicionesDeInactivacion = computed(() => {
+    // RN-GEN-027: la advertencia se refiere al registro que se inactiva, no
+    // a cambios temporales que serán descartados al confirmar la operación.
+    const fuente = this.esInactivacion() ? this.registroEdicion : null;
+    const vigente = fuente ? fuente.vigente : this.vigente();
+    const oficial = fuente ? fuente.oficial : this.oficial();
+    const definitiva = fuente ? fuente.definitiva : this.definitiva();
+    const disponible = fuente ? fuente.disponible : this.disponible();
+    return [
+      ...(vigente ? ['Vigente'] : []),
+      ...(oficial ? ['Oficial'] : []),
+      ...(definitiva ? ['Definitiva'] : []),
+      ...(disponible ? ['Disponible'] : []),
+    ];
+  });
   readonly mensajeConfirmacionInactivacion = computed(() => {
     const condiciones = this.condicionesDeInactivacion();
-    const detalle = condiciones.length === 1 ? `la condición ${condiciones[0]}` : `las condiciones ${condiciones.join(', ')}`;
-    return `La versión tiene ${detalle}. Se procederá con su inactivación y se conservarán sus condiciones registradas.`;
+    const detalle = condiciones.length === 1 ? `la propiedad ${condiciones[0]}` : `las propiedades ${condiciones.join(', ')}`;
+    return `La versión tiene ${detalle}. Se procederá con su inactivación y se conservarán sus propiedades registradas.`;
   });
   readonly mostrarAlertaInactivacion = computed(() => this.requiereConfirmacionInactivacion() && !this.alertaInactivacionCerrada());
   readonly errorAnio = computed(() => this.errorDeCampo('anio'));
   readonly errorCodigo = computed(() => this.errorDeCampo('codigo'));
   readonly errorNombre = computed(() => this.errorDeCampo('nombre'));
   readonly errorDescripcion = computed(() => this.errorDeCampo('descripcion'));
-  readonly puedeGrabar = computed(() => Boolean(
-    this.procesoSeleccionado()
-    && this.anio().trim()
-    && this.codigo().trim()
-    && this.nombre().trim()
-    && this.descripcion().trim()
-    && this.esAnioValido()
-    && this.esCodigoValido()
-    && this.descripcion().length <= 500
-  ));
+  readonly errorProceso = computed(() => this.mostrarErroresObligatorios() && !this.procesoSeleccionado());
+  readonly esMensajeCamposObligatorios = computed(() => this.mensajeValidacion() === 'Campos obligatorios pendientes');
+  readonly esMensajeIncompatibilidadEditable = computed(() => this.mensajeValidacion() === MENSAJE_INCOMPATIBILIDAD_EDITABLE);
+  readonly descripcionMensajeValidacion = computed(() =>
+    this.esMensajeCamposObligatorios()
+      ? 'No se puede grabar el registro. Complete los campos obligatorios señalados e inténtelo nuevamente.'
+      : ''
+  );
+  readonly puedeGrabar = computed(() => !this.grabando());
 
   abrirSelectorProceso(): void {
     this.busquedaProceso.set('');
@@ -395,9 +440,10 @@ export class CatalogoVersionesRegistroComponent {
   cerrarSelectorProceso(): void { this.selectorProcesoAbierto.set(false); }
 
   confirmarProceso(ids: string[]): void {
-    const proceso = this.procesos.find(item => item.id === ids[0]) ?? null;
+    const proceso = this.procesosSeleccionables.find(item => item.id === ids[0]) ?? null;
     if (!proceso) return;
     this.procesoSeleccionado.set(proceso);
+    this.limpiarMarcasObligatorios();
     this.actualizarRegistrosGrabados();
     this.codigo.set(this.siguienteCodigo());
     this.limpiarVersionVinculada();
@@ -407,6 +453,7 @@ export class CatalogoVersionesRegistroComponent {
   retirarProceso(): void {
     if (this.esEdicion) return;
     this.procesoSeleccionado.set(null);
+    this.limpiarMarcasObligatorios();
     this.procesoTemporalIds.set([]);
     this.busquedaProceso.set('');
     this.codigo.set('');
@@ -443,15 +490,18 @@ export class CatalogoVersionesRegistroComponent {
   cambiarAnio(value: string): void {
     this.anio.set(value);
     this.anioValidado.set(false);
-    this.mensajeValidacion.set('');
+    this.limpiarValidacionAlCorregir();
     this.limpiarVersionVinculada();
     if (!this.esEdicion && this.procesoSeleccionado()) this.codigo.set(this.siguienteCodigo());
   }
 
-  cambiarCodigo(value: string): void { this.codigo.set(value); this.codigoValidado.set(false); this.mensajeValidacion.set(''); }
-  cambiarNombre(value: string): void { this.nombre.set(value); this.mensajeValidacion.set(''); }
-  cambiarDescripcion(value: string): void { this.descripcion.set(value); this.mensajeValidacion.set(''); }
+  cambiarCodigo(value: string): void { this.codigo.set(value); this.codigoValidado.set(false); this.limpiarValidacionAlCorregir(); }
+  cambiarNombre(value: string): void { this.nombre.set(value); this.limpiarValidacionAlCorregir(); }
+  cambiarDescripcion(value: string): void { this.descripcion.set(value); this.limpiarValidacionAlCorregir(); }
   cambiarEstado(value: string): void {
+    if (this.esEdicion && this.registroEdicion?.estado === 'Activo' && value === 'inactivo') {
+      this.restaurarBorradorOriginalParaInactivacion();
+    }
     this.estado.set(value);
     this.alertaInactivacionCerrada.set(false);
   }
@@ -471,17 +521,29 @@ export class CatalogoVersionesRegistroComponent {
     this.intentoGrabacion.set(true);
     this.actualizarRegistrosGrabados();
     const mensaje = this.validarParaGrabar();
+    this.mostrarErroresObligatorios.set(mensaje === 'Campos obligatorios pendientes');
     this.mensajeValidacion.set(mensaje);
     if (mensaje) return;
     this.confirmacionGrabacionAbierta.set(true);
   }
 
   cerrarConfirmacionGrabacion(): void { this.confirmacionGrabacionAbierta.set(false); }
+  cerrarMensajeCamposObligatorios(): void {
+    this.limpiarMarcasObligatorios();
+  }
+  cerrarMensajeValidacion(): void {
+    if (this.esMensajeIncompatibilidadEditable()) {
+      this.mensajeValidacion.set('');
+      return;
+    }
+    this.cerrarMensajeCamposObligatorios();
+  }
   cerrarAlertaInactivacion(): void { this.alertaInactivacionCerrada.set(true); }
 
   confirmarGrabacion(): void {
     if (this.grabando()) return;
     const mensaje = this.validarParaGrabar();
+    this.mostrarErroresObligatorios.set(mensaje === 'Campos obligatorios pendientes');
     this.mensajeValidacion.set(mensaje);
     if (mensaje) {
       this.confirmacionGrabacionAbierta.set(false);
@@ -489,12 +551,16 @@ export class CatalogoVersionesRegistroComponent {
     }
     this.grabando.set(true);
     this.confirmacionGrabacionAbierta.set(false);
-    const proceso = this.procesoSeleccionado()!;
     const fechaOperacion = this.fechaRegistro();
-    const registro: RegistroVersionState = {
+    const registro: RegistroVersionState = this.esInactivacion() ? {
+      ...this.registroEdicion!,
+      estado: 'Inactivo',
+      hasta: fechaOperacion,
+      auditadoEn: new Date().toLocaleString('es-PE'),
+    } : {
       id: this.registroEdicion?.id ?? Date.now(),
       anio: this.anio().trim(),
-      proceso: `${proceso.codigo} ${proceso.nombre}`,
+      proceso: `${this.procesoSeleccionado()!.codigo} ${this.procesoSeleccionado()!.nombre}`,
       codigo: this.codigo().trim(),
       nombre: this.nombre().trim(),
       descripcion: this.descripcion().trim(),
@@ -527,8 +593,17 @@ export class CatalogoVersionesRegistroComponent {
     });
   }
 
-  cambiarEditable(checked: boolean): void { this.editable.set(checked); if (checked) this.disponible.set(false); this.limpiarMensajeValidacion(); }
-  cambiarDisponible(checked: boolean): void { if (!this.editable()) this.disponible.set(checked); this.limpiarMensajeValidacion(); }
+  cambiarEditable(checked: boolean): void {
+    if (checked && (this.disponible() || this.oficial() || this.definitiva())) {
+      this.mensajeValidacion.set(MENSAJE_INCOMPATIBILIDAD_EDITABLE);
+      return;
+    }
+    this.editable.set(checked);
+    this.limpiarMensajeValidacion();
+  }
+  cambiarDisponible(checked: boolean): void { this.cambiarPropiedadIncompatible('disponible', checked); }
+  cambiarOficial(checked: boolean): void { this.cambiarPropiedadIncompatible('oficial', checked); }
+  cambiarDefinitiva(checked: boolean): void { this.cambiarPropiedadIncompatible('definitiva', checked); }
 
   private limpiarVersionVinculada(): void {
     this.versionVinculadaSeleccionada.set(null);
@@ -569,6 +644,43 @@ export class CatalogoVersionesRegistroComponent {
     this.registrosGrabados.set(this.cargarRegistrosGrabados());
   }
 
+  /**
+   * Una inactivación no conserva cambios transitorios. Al seleccionarla se
+   * repone inmediatamente la instantánea con la que comenzó la edición; el
+   * único valor que cambia después es Estado, establecido por cambiarEstado.
+   */
+  private restaurarBorradorOriginalParaInactivacion(): void {
+    const inicial = this.registroEdicion;
+    if (!inicial) return;
+
+    this.anio.set(inicial.anio);
+    this.procesoSeleccionado.set(this.procesos.find(proceso => inicial.proceso.startsWith(`${proceso.codigo} `)) ?? null);
+    this.codigo.set(inicial.codigo);
+    this.nombre.set(inicial.nombre);
+    this.descripcion.set(inicial.descripcion);
+    this.editable.set(inicial.editable);
+    this.pliego.set(inicial.pliego);
+    this.vigente.set(inicial.vigente);
+    this.oficial.set(inicial.oficial);
+    this.definitiva.set(inicial.definitiva);
+    this.disponible.set(inicial.disponible);
+    this.fechaDesde.set(this.fechaParaInput(inicial.desde) ?? '');
+    this.fechaHasta.set(this.fechaParaInput(inicial.hasta) ?? '');
+
+    const vinculada = this.versionVinculadaInicial();
+    this.versionVinculadaSeleccionada.set(vinculada);
+    this.versionVinculadaId.set(vinculada?.id ?? '');
+    this.versionVinculadaTemporalIds.set([]);
+    this.selectorVersionVinculadaAbierto.set(false);
+    this.alertaVersionVinculadaVisible.set(false);
+    this.conflictoDisponible.set(null);
+    this.anioValidado.set(false);
+    this.codigoValidado.set(false);
+    this.intentoGrabacion.set(false);
+    this.mostrarErroresObligatorios.set(false);
+    this.mensajeValidacion.set('');
+  }
+
   private versionVinculadaInicial(): VersionVinculadaDemo | null {
     const vinculada = this.registroEdicion?.vinculada;
     if (!vinculada) return null;
@@ -591,11 +703,11 @@ export class CatalogoVersionesRegistroComponent {
   }
 
   private errorDeCampo(field: 'anio' | 'codigo' | 'nombre' | 'descripcion'): string {
-    const required = this.intentoGrabacion() && (
+    const required = this.mostrarErroresObligatorios() && (
       (field === 'anio' && !this.anio().trim())
-      || (field === 'codigo' && !this.codigo().trim())
-      || (field === 'nombre' && !this.nombre().trim())
-      || (field === 'descripcion' && !this.descripcion().trim())
+      || (field === 'codigo' && !!this.procesoSeleccionado() && !this.codigo().trim())
+      || (field === 'nombre' && !!this.procesoSeleccionado() && !this.nombre().trim())
+      || (field === 'descripcion' && !!this.procesoSeleccionado() && !this.descripcion().trim())
     );
     if (required) return ' ';
     if (field === 'anio' && (this.anioValidado() || this.intentoGrabacion()) && this.anio().trim() && !this.esAnioValido()) return 'El año debe ser un valor numérico de cuatro dígitos.';
@@ -615,10 +727,30 @@ export class CatalogoVersionesRegistroComponent {
       .reduce((maximo, registro) => Math.max(maximo, Number(registro.codigo) || 0), 0);
     return String(mayor + 1);
   }
+  private tieneCamposObligatoriosPendientes(): boolean {
+    return !this.anio().trim()
+      || !this.procesoSeleccionado()
+      || !this.codigo().trim()
+      || !this.nombre().trim()
+      || !this.descripcion().trim();
+  }
+  private limpiarMarcasObligatorios(): void {
+    if (this.esMensajeCamposObligatorios()) this.mensajeValidacion.set('');
+    this.mostrarErroresObligatorios.set(false);
+  }
+  private limpiarValidacionAlCorregir(): void {
+    this.mensajeValidacion.set('');
+    this.mostrarErroresObligatorios.set(false);
+  }
   private validarParaGrabar(): string {
-    if (this.edicionInactiva() && this.modificoDatosDeInactiva()) return 'No se pueden modificar los datos ni las condiciones de una versión inactiva. Reactívela para editarlos.';
-    if (!this.procesoSeleccionado()) return 'Debe seleccionar un proceso.';
-    if (!this.anio().trim() || !this.codigo().trim() || !this.nombre().trim() || !this.descripcion().trim()) return 'Debe completar los campos obligatorios.';
+    if (this.edicionInactiva() && this.modificoDatosDeInactiva()) return 'No se pueden modificar los datos ni las propiedades de una versión inactiva. Reactívela para editarlos.';
+    // Es una defensa final: una combinación inválida no puede persistirse aun
+    // si hubiera llegado por datos precargados o por un cambio interno.
+    if (this.editable() && (this.disponible() || this.oficial() || this.definitiva())) return MENSAJE_INCOMPATIBILIDAD_EDITABLE;
+    // La baja no registra el borrador del formulario; solo debe respetar su
+    // bloqueo por referencias activas (RN-GEN-025).
+    if (this.esInactivacion()) return this.mensajeInactivacionBloqueada();
+    if (this.tieneCamposObligatoriosPendientes()) return 'Campos obligatorios pendientes';
     if (this.descripcion().length > 500) return 'La descripción no puede exceder los 500 caracteres.';
     if (!this.esAnioValido()) return 'El año debe ser un valor numérico de cuatro dígitos.';
     if (!this.esCodigoValido()) return 'El código debe ser un valor numérico mayor que cero.';
@@ -630,7 +762,8 @@ export class CatalogoVersionesRegistroComponent {
     const proceso = this.procesoActual(); const idActual = this.registroEdicion?.id;
     const comparables = this.registrosGrabados().filter(registro => registro.id !== idActual && registro.anio.trim() === this.anio().trim() && registro.proceso === proceso);
     if (comparables.some(registro => registro.codigo === this.codigo().trim())) return 'Ya existe una versión registrada con el mismo año, proceso y código.';
-    if (comparables.some(registro => registro.nombre === this.nombre().trim())) return 'Ya existe una versión con el mismo nombre para el año y el proceso seleccionados.';
+    // RN-GEN-015: el Nombre solo entra en conflicto con una versión activa.
+    if (comparables.some(registro => registro.estado === 'Activo' && registro.nombre === this.nombre().trim())) return 'Ya existe una versión con el mismo nombre para el año y el proceso seleccionados.';
     if (comparables.some(registro => registro.descripcion === this.descripcion().trim())) return 'Ya existe una versión con la misma descripción para el año y el proceso seleccionados.';
     for (const [condicion, marcada] of [['Oficial', this.oficial()], ['Definitiva', this.definitiva()], ['Disponible', this.disponible()], ['Vigente', this.vigente()]] as const) {
       const conflicto = comparables.find(registro => registro[condicion.toLowerCase() as 'oficial' | 'definitiva' | 'disponible' | 'vigente']);
@@ -682,6 +815,14 @@ export class CatalogoVersionesRegistroComponent {
       && this.condicionesDeInactivacion().length > 0;
   }
   private limpiarMensajeValidacion(): void { this.conflictoDisponible.set(null); this.mensajeValidacion.set(''); }
+  private cambiarPropiedadIncompatible(propiedad: 'disponible' | 'oficial' | 'definitiva', checked: boolean): void {
+    if (checked && this.editable()) {
+      this.mensajeValidacion.set(MENSAJE_INCOMPATIBILIDAD_EDITABLE);
+      return;
+    }
+    this[propiedad].set(checked);
+    this.limpiarMensajeValidacion();
+  }
   private tieneCambiosPendientes(): boolean {
     const proceso = this.procesoActual();
     const vinculada = this.versionVinculadaSeleccionada();

@@ -9,6 +9,8 @@ import { FocoDirective } from '../foco/foco.directive';
 export interface TextFieldOption {
   label: string;
   value: string;
+  /** Una opción visible, pero no seleccionable (p. ej. tipo único ya registrado). */
+  disabled?: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ export interface TextFieldOption {
  * al teclear el separador. Para importes y cantidades con decimales usar
  * `decimal`, que es un input de texto con `inputmode="decimal"`.
  */
-export type TextFieldType = 'text' | 'number' | 'decimal' | 'email' | 'correo' | 'password' | 'select' | 'select-multiple';
+export type TextFieldType = 'text' | 'number' | 'decimal' | 'digits' | 'email' | 'correo' | 'password' | 'select' | 'select-multiple';
 export type TextFieldState = 'enabled' | 'error' | 'success';
 
 /**
@@ -468,16 +470,17 @@ export class TextFieldComponent implements OnChanges, ControlValueAccessor {
 
     // `decimal` es un input de texto: el type=number nativo no deja escribir
     // los estados intermedios de un decimal (ver TextFieldType).
-    if (this.type === 'select' || this.type === 'select-multiple' || this.type === 'decimal') {
+    if (this.type === 'select' || this.type === 'select-multiple' || this.type === 'decimal' || this.type === 'digits') {
       return 'text';
     }
 
     return this.type;
   }
 
-  /** Teclado numérico en móvil para el tipo decimal. */
+  /** Teclado numérico en móvil para los tipos numéricos de texto. */
   get inputMode(): string | null {
-    return this.type === 'decimal' ? 'decimal' : null;
+    if (this.type === 'decimal') return 'decimal';
+    return this.type === 'digits' ? 'numeric' : null;
   }
 
   get inputValue(): string | number {
@@ -528,8 +531,8 @@ export class TextFieldComponent implements OnChanges, ControlValueAccessor {
     const input = event.target as HTMLInputElement;
     let value = input.value;
 
-    if (this.type === 'decimal') {
-      const limpio = this.sanitizarDecimal(value);
+    if (this.type === 'decimal' || this.type === 'digits') {
+      const limpio = this.type === 'digits' ? this.sanitizarDigitos(value) : this.sanitizarDecimal(value);
 
       // Rechazar la tecla inválida sin mandar el cursor al final: si el usuario
       // corrige en medio del número, escribir siempre al final sería inusable.
@@ -565,6 +568,11 @@ export class TextFieldComponent implements OnChanges, ControlValueAccessor {
     }
 
     return `${entero}.${decimales.slice(0, this.decimals)}`;
+  }
+
+  /** Solo conserva dígitos enteros; se aplica al escribir y también al pegar. */
+  private sanitizarDigitos(texto: string): string {
+    return texto.replace(/\D/g, '');
   }
 
   /** Al salir del campo, deja el importe con sus decimales completos (10 → 10.00). */

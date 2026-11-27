@@ -182,6 +182,30 @@ describe('TextFieldComponent — otros tipos', () => {
     expect(el.type).toBe('number');
   });
 
+  it('digits conserva únicamente números enteros al escribir o pegar y mantiene ceros iniciales', () => {
+    const emitidos: unknown[] = [];
+    fixture.componentInstance.valueChange.subscribe(valor => emitidos.push(valor));
+    fixture.componentRef.setInput('type', 'digits');
+    fixture.detectChanges();
+
+    const el = fixture.debugElement.query(By.css('input')).nativeElement as HTMLInputElement;
+    expect(el.type).toBe('text');
+    expect(el.getAttribute('inputmode')).toBe('numeric');
+
+    el.value = 'ABC123';
+    el.dispatchEvent(new Event('input'));
+    expect(el.value).toBe('123');
+
+    el.value = 'A-0 2.7';
+    el.dispatchEvent(new Event('input'));
+    expect(el.value).toBe('027');
+
+    el.value = '027';
+    el.dispatchEvent(new Event('input'));
+    expect(el.value).toBe('027');
+    expect(emitidos.at(-1)).toBe('027');
+  });
+
   it('correo se traduce a email', () => {
     fixture.componentRef.setInput('type', 'correo');
     fixture.detectChanges();

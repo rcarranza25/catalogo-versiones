@@ -100,10 +100,18 @@ export class CheckboxComponent implements ControlValueAccessor {
   }
 
   onInputChange(event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    this.checked = checked;
+    const input = event.target as HTMLInputElement;
+    const checked = input.checked;
     this.checkedChange.emit(checked);
     this.onChange(checked);
+
+    // El valor lo controla el consumidor mediante [checked] o un FormControl.
+    // Si rechaza el cambio (por ejemplo, una combinación de propiedades
+    // incompatible), se restaura inmediatamente el valor previamente aceptado.
+    // Si lo acepta, Angular aplicará el nuevo input durante la detección de
+    // cambios siguiente.
+    input.checked = this.checked;
+    this.cdr.markForCheck();
   }
 
   markTouched(): void {

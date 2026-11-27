@@ -24,6 +24,215 @@ describe('CatalogoVersionesRegistroComponent', () => {
     expect(component.vigente()).toBeFalse();
   });
 
+  it('aplica la incompatibilidad de Editable con Disponible, Oficial y Definitiva en el formulario', async () => {
+    const { component } = await crearComponente();
+    component.confirmarProceso(['apm']);
+
+    component.cambiarDisponible(true);
+    component.cambiarEditable(true);
+    expect(component.disponible()).toBeTrue();
+    expect(component.editable()).toBeFalse();
+    expect(component.mensajeValidacion()).toBe('La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.');
+    component.cerrarMensajeValidacion();
+    expect(component.mensajeValidacion()).toBe('');
+    expect(component.disponible()).toBeTrue();
+    component.cambiarEditable(true);
+    expect(component.mensajeValidacion()).toBe('La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.');
+
+    component.cambiarDisponible(false);
+    component.cambiarEditable(true);
+    component.cambiarOficial(true);
+    expect(component.editable()).toBeTrue();
+    expect(component.oficial()).toBeFalse();
+    expect(component.mensajeValidacion()).toBe('La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.');
+
+    component.cambiarEditable(false);
+    component.cambiarOficial(true);
+    component.cambiarDefinitiva(true);
+    component.cambiarDisponible(true);
+    expect(component.oficial()).toBeTrue();
+    expect(component.definitiva()).toBeTrue();
+    expect(component.disponible()).toBeTrue();
+  });
+
+  it('bloquea el grabado si una combinación incompatible llega al estado del formulario', async () => {
+    const { component } = await crearComponente();
+    component.confirmarProceso(['apm']);
+    component.cambiarCodigo('8');
+    component.cambiarNombre('Versión con combinación inválida');
+    component.cambiarDescripcion('No debe persistirse.');
+    // Simula datos precargados o un estado interno no válido: la defensa al
+    // grabar debe impedir que llegue a la confirmación o a la persistencia.
+    component.editable.set(true);
+    component.oficial.set(true);
+
+    component.grabar();
+
+    expect(component.mensajeValidacion()).toBe('La propiedad Editable no puede estar marcada simultáneamente con Disponible, Oficial o Definitiva.');
+    expect(component.confirmacionGrabacionAbierta()).toBeFalse();
+    expect(component.editable()).toBeTrue();
+    expect(component.oficial()).toBeTrue();
+  });
+
+  it('permite registrar un Nombre que coincide únicamente con una versión inactiva', async () => {
+    sessionStorage.setItem('siaf.catalogo-versiones.session.v1', JSON.stringify([{
+      id: 2, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '2', nombre: 'Asignación Presupuestaria Multianual versión actualizada', descripcion: 'Versión inactiva.',
+      editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: false,
+      estado: 'Inactivo', desde: '01/01/2026', hasta: '02/01/2026', auditadoEn: '02/01/2026 08:00',
+    }]));
+    const { component } = await crearComponente();
+    component.confirmarProceso(['apm']);
+    component.cambiarCodigo('5');
+    component.cambiarNombre('Asignación Presupuestaria Multianual versión actualizada');
+    component.cambiarDescripcion('Nueva versión permitida.');
+
+    component.grabar();
+
+    expect(component.mensajeValidacion()).toBe('');
+    expect(component.confirmacionGrabacionAbierta()).toBeTrue();
+  });
+
+  it('bloquea MSG-003 cuando el Nombre coincide con otra versión activa', async () => {
+    sessionStorage.setItem('siaf.catalogo-versiones.session.v1', JSON.stringify([{
+      id: 2, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '2', nombre: 'Asignación Presupuestaria Multianual versión actualizada', descripcion: 'Versión activa.',
+      editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: false,
+      estado: 'Activo', desde: '01/01/2026', hasta: '-', auditadoEn: '01/01/2026 08:00',
+    }]));
+    const { component } = await crearComponente();
+    component.confirmarProceso(['apm']);
+    component.cambiarCodigo('5');
+    component.cambiarNombre('Asignación Presupuestaria Multianual versión actualizada');
+    component.cambiarDescripcion('Nueva versión bloqueada.');
+
+    component.grabar();
+
+    expect(component.confirmacionGrabacionAbierta()).toBeFalse();
+    expect(component.mensajeValidacion()).toBe('Ya existe una versión con el mismo nombre para el año y el proceso seleccionados.');
+  });
+
+  it('mantiene RN-GEN-014 para Código aunque la coincidencia esté inactiva', async () => {
+    sessionStorage.setItem('siaf.catalogo-versiones.session.v1', JSON.stringify([{
+      id: 2, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '2', nombre: 'Versión inactiva', descripcion: 'Versión inactiva.',
+      editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: false,
+      estado: 'Inactivo', desde: '01/01/2026', hasta: '02/01/2026', auditadoEn: '02/01/2026 08:00',
+    }]));
+    const { component } = await crearComponente();
+    component.confirmarProceso(['apm']);
+    component.cambiarCodigo('2');
+    component.cambiarNombre('Nombre diferente');
+    component.cambiarDescripcion('Descripción diferente.');
+
+    component.grabar();
+
+    expect(component.mensajeValidacion()).toBe('Ya existe una versión registrada con el mismo año, proceso y código.');
+  });
+
+  it('bloquea la reactivación si otra versión activa tiene el mismo Nombre', async () => {
+    sessionStorage.setItem('siaf.catalogo-versiones.session.v1', JSON.stringify([{
+      id: 2, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '2', nombre: 'Nombre duplicado', descripcion: 'Versión activa.',
+      editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: false,
+      estado: 'Activo', desde: '01/01/2026', hasta: '-', auditadoEn: '01/01/2026 08:00',
+    }]));
+    history.replaceState({ edicionVersion: true, registroVersion: {
+      id: 5, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '5', nombre: 'Nombre duplicado', descripcion: 'Versión inactiva.',
+      editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: false,
+      estado: 'Inactivo', desde: '01/01/2026', hasta: '02/01/2026', auditadoEn: '02/01/2026 08:00',
+    } }, '', '/');
+    const { component } = await crearComponente();
+    component.cambiarEstado('activo');
+
+    component.grabar();
+
+    expect(component.confirmacionGrabacionAbierta()).toBeFalse();
+    expect(component.mensajeValidacion()).toBe('Ya existe una versión con el mismo nombre para el año y el proceso seleccionados.');
+  });
+
+  it('permite reactivar cuando no hay otra versión activa con el mismo Nombre', async () => {
+    sessionStorage.setItem('siaf.catalogo-versiones.session.v1', JSON.stringify([{
+      id: 2, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '2', nombre: 'Nombre distinto', descripcion: 'Versión activa.',
+      editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: false,
+      estado: 'Activo', desde: '01/01/2026', hasta: '-', auditadoEn: '01/01/2026 08:00',
+    }]));
+    history.replaceState({ edicionVersion: true, registroVersion: {
+      id: 5, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '5', nombre: 'Nombre reactivable', descripcion: 'Versión inactiva.',
+      editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: false,
+      estado: 'Inactivo', desde: '01/01/2026', hasta: '02/01/2026', auditadoEn: '02/01/2026 08:00',
+    } }, '', '/');
+    const { component } = await crearComponente();
+    component.cambiarEstado('activo');
+
+    component.grabar();
+
+    expect(component.mensajeValidacion()).toBe('');
+    expect(component.confirmacionGrabacionAbierta()).toBeTrue();
+  });
+
+  it('mantiene Grabar habilitado y aplica MSG-012 al faltar obligatorios', async () => {
+    const { component } = await crearComponente();
+    component.cambiarAnio('');
+
+    expect(component.puedeGrabar()).toBeTrue();
+
+    component.grabar();
+
+    expect(component.confirmacionGrabacionAbierta()).toBeFalse();
+    expect(component.mensajeValidacion()).toBe('Campos obligatorios pendientes');
+    expect(component.descripcionMensajeValidacion()).toBe('No se puede grabar el registro. Complete los campos obligatorios señalados e inténtelo nuevamente.');
+    expect(component.errorAnio()).toBe(' ');
+    expect(component.errorProceso()).toBeTrue();
+    expect(component.errorCodigo()).toBe('');
+    expect(component.errorNombre()).toBe('');
+    expect(component.errorDescripcion()).toBe('');
+
+    component.cerrarMensajeCamposObligatorios();
+
+    expect(component.mensajeValidacion()).toBe('');
+    expect(component.errorAnio()).toBe('');
+    expect(component.errorProceso()).toBeFalse();
+
+    component.grabar();
+
+    expect(component.mensajeValidacion()).toBe('Campos obligatorios pendientes');
+
+    component.ocultarMsg012AnteInteraccion({ target: document.createElement('button') } as unknown as Event);
+
+    expect(component.mensajeValidacion()).toBe('');
+    expect(component.errorAnio()).toBe('');
+    expect(component.errorProceso()).toBeFalse();
+
+    component.grabar();
+
+    expect(component.mensajeValidacion()).toBe('Campos obligatorios pendientes');
+
+    component.confirmarProceso(['apm']);
+
+    expect(component.mensajeValidacion()).toBe('');
+    expect(component.errorAnio()).toBe('');
+    expect(component.errorProceso()).toBeFalse();
+    expect(component.errorCodigo()).toBe('');
+    expect(component.errorNombre()).toBe('');
+    expect(component.errorDescripcion()).toBe('');
+
+    component.grabar();
+
+    expect(component.mensajeValidacion()).toBe('Campos obligatorios pendientes');
+    expect(component.errorAnio()).toBe(' ');
+    expect(component.errorNombre()).toBe(' ');
+    expect(component.errorDescripcion()).toBe(' ');
+
+    component.cambiarAnio('2027');
+
+    expect(component.mensajeValidacion()).toBe('');
+    expect(component.errorNombre()).toBe('');
+    expect(component.errorDescripcion()).toBe('');
+
+    component.cambiarNombre('Versión de prueba');
+    component.cambiarDescripcion('Descripción de prueba');
+
+    expect(component.errorNombre()).toBe('');
+    expect(component.errorDescripcion()).toBe('');
+  });
+
   it('no hereda Vigente de un estado de navegación residual al crear', async () => {
     history.replaceState({
       registroVersion: {
@@ -37,6 +246,18 @@ describe('CatalogoVersionesRegistroComponent', () => {
 
     expect(component.esEdicion).toBeFalse();
     expect(component.vigente()).toBeFalse();
+  });
+
+  it('mantiene el proceso PMP padre como dato, pero lo excluye de la selección', async () => {
+    const { component } = await crearComponente();
+
+    expect(component.procesos).toContain(jasmine.objectContaining({ id: 'pmp' }));
+    expect(component.procesosSeleccionables.map(proceso => proceso.id)).toEqual(['apm', 'pmp-ue', 'fap']);
+    expect(component.procesosFiltrados()).toHaveSize(3);
+
+    component.confirmarProceso(['pmp']);
+
+    expect(component.procesoSeleccionado()).toBeNull();
   });
 
   it('conserva el valor guardado de Vigente al editar', async () => {
@@ -167,7 +388,7 @@ describe('CatalogoVersionesRegistroComponent', () => {
     it(`guarda una alta con Vigente ${vigente ? 'seleccionado' : 'desmarcado'}`, async () => {
       const { component, router } = await crearComponente();
       const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
-      component.confirmarProceso(['pmp']);
+      component.confirmarProceso(['apm']);
       component.cambiarCodigo(vigente ? '102' : '101');
       component.cambiarNombre(vigente ? 'Versión vigente de prueba' : 'Versión no vigente de prueba');
       component.cambiarDescripcion(vigente ? 'Registro con la condición vigente.' : 'Registro sin la condición vigente.');
@@ -217,6 +438,75 @@ describe('CatalogoVersionesRegistroComponent', () => {
         registroVersion: jasmine.objectContaining({ estado: 'Inactivo', vigente: true, oficial: true }),
       }),
     }));
+  });
+
+  it('restaura inmediatamente el borrador original al seleccionar Inactivo y conserva esos valores al grabar', async () => {
+    history.replaceState({ edicionVersion: true, registroVersion: {
+      id: 207, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '5', nombre: 'Versión original', descripcion: 'Descripción original',
+      editable: false, pliego: true, vigente: true, oficial: false, definitiva: true, disponible: false,
+      estado: 'Activo', desde: '01/01/2026', hasta: '-', auditadoEn: '01/01/2026 08:00',
+    } }, '', '/');
+    const { component, router } = await crearComponente();
+    const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+
+    component.cambiarNombre('Nombre temporal');
+    component.cambiarDescripcion('Descripción temporal');
+    component.editable.set(false); component.pliego.set(false); component.vigente.set(false); component.oficial.set(true); component.definitiva.set(false); component.disponible.set(true);
+    component.cambiarEstado('inactivo');
+
+    expect(component.estado()).toBe('inactivo');
+    expect(component.edicionInactiva()).toBeTrue();
+    expect(component.nombre()).toBe('Versión original');
+    expect(component.descripcion()).toBe('Descripción original');
+    expect(component.editable()).toBeFalse();
+    expect(component.pliego()).toBeTrue();
+    expect(component.vigente()).toBeTrue();
+    expect(component.oficial()).toBeFalse();
+    expect(component.definitiva()).toBeTrue();
+    expect(component.disponible()).toBeFalse();
+    expect(component.condicionesDeInactivacion()).toEqual(['Vigente', 'Definitiva']);
+
+    component.cambiarEstado('activo');
+    expect(component.edicionInactiva()).toBeFalse();
+    expect(component.nombre()).toBe('Versión original');
+    expect(component.vigente()).toBeTrue();
+
+    component.cambiarEstado('inactivo');
+
+    component.grabar();
+    expect(component.confirmacionGrabacionAbierta()).toBeTrue();
+    component.confirmarGrabacion();
+
+    expect(navegar).toHaveBeenCalledWith('/procesos/catalogo-versiones', jasmine.objectContaining({
+      state: jasmine.objectContaining({
+        registroVersion: jasmine.objectContaining({
+          estado: 'Inactivo', nombre: 'Versión original', descripcion: 'Descripción original',
+          editable: false, pliego: true, vigente: true, oficial: false, definitiva: true, disponible: false,
+        }),
+      }),
+    }));
+  });
+
+  it('mantiene el borrador original restaurado cuando se cancela la confirmación de inactivación', async () => {
+    history.replaceState({ edicionVersion: true, registroVersion: {
+      id: 208, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '6', nombre: 'Versión original', descripcion: 'Descripción original',
+      editable: false, pliego: false, vigente: true, oficial: false, definitiva: false, disponible: false,
+      estado: 'Activo', desde: '01/01/2026', hasta: '-', auditadoEn: '01/01/2026 08:00',
+    } }, '', '/');
+    const { component, router } = await crearComponente();
+    const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    component.cambiarNombre('Nombre temporal');
+    component.vigente.set(false);
+    component.cambiarEstado('inactivo');
+
+    component.grabar();
+    component.cerrarConfirmacionGrabacion();
+
+    expect(component.confirmacionGrabacionAbierta()).toBeFalse();
+    expect(component.nombre()).toBe('Versión original');
+    expect(component.vigente()).toBeTrue();
+    expect(component.estado()).toBe('inactivo');
+    expect(navegar).not.toHaveBeenCalled();
   });
 
   it('permite cerrar la alerta de inactivación y continuar con el guardado', async () => {
