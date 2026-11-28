@@ -69,8 +69,8 @@ describe('mockBackendInterceptor', () => {
     expect(error?.error.message).toContain('DNI o contraseña incorrectos');
   }));
 
-  it('rechaza la contraseña de demostración anterior', fakeAsync(() => {
-    const { error } = esperar(http.post(`${API}/auth/login`, { dni: '11111111', password: 'Taller2026*' }));
+  it('rechaza la contraseña de demostración de Archivos', fakeAsync(() => {
+    const { error } = esperar(http.post(`${API}/auth/login`, { dni: '22222222', password: 'Archivos2027' }));
 
     expect(error?.status).toBe(401);
   }));

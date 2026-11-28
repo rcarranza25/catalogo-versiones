@@ -55,7 +55,7 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
                 tone="error"
                 [title]="mensajeValidacion()"
                 [description]="descripcionMensajeValidacion()"
-                [showClose]="esMensajeCamposObligatorios() || esMensajeIncompatibilidadEditable()"
+                [showClose]="true"
                 (closed)="cerrarMensajeValidacion()"
               />
             }
@@ -285,7 +285,7 @@ export class CatalogoVersionesRegistroComponent {
     { label: 'Inicio', href: '/panel' },
     { label: 'Clasificadores y catálogos' },
     { label: 'Catálogos' },
-    { label: 'CATÁLOGO DE VERSIONES POR PROCESO PRESUPUESTARIO', href: '/procesos/catalogo-versiones' },
+    { label: 'Catálogo de Versiones por Proceso Presupuestario', href: '/procesos/catalogo-versiones' },
     { label: 'Configuración de versiones por proceso presupuestario', href: '/procesos/catalogo-versiones' },
     { label: this.esEdicion ? 'Editar registro' : 'Agregar registro' },
   ];
@@ -325,7 +325,7 @@ export class CatalogoVersionesRegistroComponent {
   readonly alertaVersionVinculadaVisible = signal(false);
   readonly conflictoDisponible = signal<RegistroVersionState | null>(null);
   readonly tituloConfirmacionGrabacion = computed(() => this.esEdicion ? '¿Desea guardar los cambios?' : '¿Está seguro de grabar la versión de presupuesto?');
-  readonly descripcionConfirmacionGrabacion = computed(() => this.esEdicion ? 'Los cambios realizados en la versión de presupuesto quedarán registrados.' : '');
+  readonly descripcionConfirmacionGrabacion = computed(() => this.esEdicion ? 'Los cambios realizados en la versión quedarán registrados.' : '');
   readonly tituloConfirmacionCancelacion = computed(() => this.esEdicion ? '¿Está seguro(a) de cancelar la modificación?' : '¿Está seguro(a) de cancelar el registro?');
   readonly descripcionConfirmacionCancelacion = computed(() => this.esEdicion ? 'Se perderán los cambios realizados.' : 'Se perderán los datos ingresados.');
   readonly procesosFiltrados = computed(() => {
@@ -423,7 +423,6 @@ export class CatalogoVersionesRegistroComponent {
   readonly errorDescripcion = computed(() => this.errorDeCampo('descripcion'));
   readonly errorProceso = computed(() => this.mostrarErroresObligatorios() && !this.procesoSeleccionado());
   readonly esMensajeCamposObligatorios = computed(() => this.mensajeValidacion() === 'Campos obligatorios pendientes');
-  readonly esMensajeIncompatibilidadEditable = computed(() => this.mensajeValidacion() === MENSAJE_INCOMPATIBILIDAD_EDITABLE);
   readonly descripcionMensajeValidacion = computed(() =>
     this.esMensajeCamposObligatorios()
       ? 'No se puede grabar el registro. Complete los campos obligatorios señalados e inténtelo nuevamente.'
@@ -500,6 +499,14 @@ export class CatalogoVersionesRegistroComponent {
   cambiarDescripcion(value: string): void { this.descripcion.set(value); this.limpiarValidacionAlCorregir(); }
   cambiarEstado(value: string): void {
     if (this.esEdicion && this.registroEdicion?.estado === 'Activo' && value === 'inactivo') {
+      this.actualizarRegistrosGrabados();
+      const mensajeBloqueo = this.mensajeInactivacionBloqueada(value);
+      if (mensajeBloqueo) {
+        this.estado.set('activo');
+        this.alertaInactivacionCerrada.set(false);
+        this.mensajeValidacion.set(mensajeBloqueo);
+        return;
+      }
       this.restaurarBorradorOriginalParaInactivacion();
     }
     this.estado.set(value);
@@ -532,11 +539,10 @@ export class CatalogoVersionesRegistroComponent {
     this.limpiarMarcasObligatorios();
   }
   cerrarMensajeValidacion(): void {
-    if (this.esMensajeIncompatibilidadEditable()) {
-      this.mensajeValidacion.set('');
-      return;
-    }
-    this.cerrarMensajeCamposObligatorios();
+    // El cierre de una alerta sólo la oculta: no revierte el formulario ni
+    // sustituye las validaciones que vuelven a ejecutarse al grabar.
+    this.mensajeValidacion.set('');
+    this.mostrarErroresObligatorios.set(false);
   }
   cerrarAlertaInactivacion(): void { this.alertaInactivacionCerrada.set(true); }
 
@@ -787,9 +793,9 @@ export class CatalogoVersionesRegistroComponent {
       || !mismaVinculada;
   }
 
-  /** RN-GEN-0009: una baja no puede dejar activa una versión que la referencia. */
-  private mensajeInactivacionBloqueada(): string {
-    if (!this.esEdicion || this.registroEdicion?.estado !== 'Activo' || this.estado() !== 'inactivo') return '';
+  /** RN-GEN-025: una baja no puede dejar activa una versión que la referencia. */
+  private mensajeInactivacionBloqueada(estadoObjetivo = this.estado()): string {
+    if (!this.esEdicion || this.registroEdicion?.estado !== 'Activo' || estadoObjetivo !== 'inactivo') return '';
 
     const referenciasActivas = this.registrosGrabados().filter(registro =>
       registro.id !== this.registroEdicion!.id
@@ -802,9 +808,7 @@ export class CatalogoVersionesRegistroComponent {
 
     if (!referenciasActivas.length) return '';
     const identificaciones = referenciasActivas.map(registro => `«${registro.codigo} — ${registro.nombre}»`);
-    return identificaciones.length === 1
-      ? `No se puede inactivar la versión porque está vinculada a la versión activa ${identificaciones[0]}.`
-      : `No se puede inactivar la versión porque está vinculada a las versiones activas ${identificaciones.join(', ')}.`;
+    return `No es posible inactivar la versión porque se encuentra vinculada a otra versión activa del catálogo. Versiones activas que la referencian: ${identificaciones.join(', ')}.`;
   }
 
   /** RN-GEN-026: la baja de una versión activa con condiciones únicas requiere confirmación explícita. */

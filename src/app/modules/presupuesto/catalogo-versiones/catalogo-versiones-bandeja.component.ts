@@ -186,12 +186,12 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
                   <thead class="bg-surface-high text-[10px] font-bold uppercase text-text">
                     <tr class="h-10 border-b border-[var(--sys-color-divider-default)]">
                       @if (columnaVisible('anio')) { <th rowspan="2" class="w-[70px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Año" tooltipMode="truncated">Año</span></th> } @if (columnaVisible('proceso')) { <th rowspan="2" class="w-[285px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Proceso" tooltipMode="truncated">Proceso</span></th> } @if (columnaVisible('codigo')) { <th rowspan="2" class="w-[64px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Código" tooltipMode="truncated">Código</span></th> } @if (columnaVisible('nombre')) { <th rowspan="2" class="w-[315px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Nombre" tooltipMode="truncated">Nombre</span></th> } @if (columnaVisible('descripcion')) { <th rowspan="2" class="w-[320px] overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Descripción" tooltipMode="truncated">Descripción</span></th> }
-                      @if (condicionesVisibles().length) { <th [attr.colspan]="condicionesVisibles().length" class="condiciones-versiones-grupo overflow-hidden px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Propiedades de versión" tooltipMode="truncated">Propiedades de versión</span></th> }
+                      @if (condicionesVisibles().length) { <th [attr.colspan]="condicionesVisibles().length" class="cabecera-propiedades-grupo overflow-hidden px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Propiedades de versión" tooltipMode="truncated">Propiedades de versión</span></th> }
                       @if (vinculadasVisibles().length) { <th [attr.colspan]="vinculadasVisibles().length" class="border-r border-[var(--sys-color-divider-strong)] px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Versión vinculada" tooltipMode="truncated">Versión vinculada</span></th> }
-                      @if (vigenciaVisibles().length) { <th [attr.colspan]="vigenciaVisibles().length" class="vigencia-versiones-grupo overflow-hidden px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Vigencia de versión" tooltipMode="truncated">Vigencia de versión</span></th> }
-                      <th rowspan="2" class="acciones-versiones-fija acciones-versiones-cabecera w-[112px] px-siaf-xs text-center"><span class="sr-only">Acciones</span></th>
+                      @if (vigenciaVisibles().length) { <th [attr.colspan]="vigenciaVisibles().length" class="cabecera-vigencia-grupo overflow-hidden px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Vigencia de versión" tooltipMode="truncated">Vigencia de versión</span></th> }
+                      <th rowspan="2" class="acciones-versiones-fija acciones-versiones-cabecera cabecera-acciones-separador w-[112px] px-siaf-xs text-center"><span class="sr-only">Acciones</span></th>
                     </tr>
-                    <tr class="h-10 border-b border-[var(--sys-color-divider-default)]">@for (condition of condicionesVisibles(); track condition) { <th class="w-[100px] overflow-hidden px-siaf-md text-left" [class.condicion-divider-inicio]="condition === 'editable'" [class.condicion-divider-fin]="condition === 'disponible'"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(condition)" tooltipMode="truncated">{{ etiquetaColumna(condition) }}</span></th> } @for (column of vinculadasVisibles(); track column) { <th [class]="anchoColumnaVinculada(column)"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(column)" tooltipMode="truncated">{{ etiquetaColumna(column) }}</span></th> } @for (column of vigenciaVisibles(); track column) { <th class="overflow-hidden px-siaf-md text-left" [style.width.px]="anchoColumnaVigenciaPx(column)"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(column)" tooltipMode="truncated">{{ etiquetaColumna(column) }}</span></th> }</tr>
+                    <tr class="h-10 border-b border-[var(--sys-color-divider-default)]">@for (condition of condicionesVisibles(); track condition) { <th class="w-[100px] overflow-hidden px-siaf-md text-left" [class.cabecera-propiedades-inicio]="condition === condicionesVisibles()[0]"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(condition)" tooltipMode="truncated">{{ etiquetaColumna(condition) }}</span></th> } @for (column of vinculadasVisibles(); track column) { <th [class]="anchoColumnaVinculada(column)"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(column)" tooltipMode="truncated">{{ etiquetaColumna(column) }}</span></th> } @for (column of vigenciaVisibles(); track column) { <th class="overflow-hidden px-siaf-md text-left" [style.width.px]="anchoColumnaVigenciaPx(column)" [class.cabecera-vigencia-inicio]="column === vigenciaVisibles()[0]"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(column)" tooltipMode="truncated">{{ etiquetaColumna(column) }}</span></th> }</tr>
                   </thead>
                   <tbody>
                     @for (row of filasPaginadas(); track row.id) {
@@ -457,14 +457,20 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
       overflow-wrap: anywhere;
     }
 
-    /* Delimitan el grupo de condiciones con el mismo divider tenue de la tabla.
-       La regla explícita evita que el borde colapsado herede el negro del navegador. */
-    .condiciones-versiones-grupo {
-      border-inline: 1px solid var(--sys-color-divider-default) !important;
+    /* Figma: divider-strong de 1 px, Inside, sólo en izquierda e inferior.
+       El límite de cada grupo lo aporta el inicio del siguiente para evitar
+       bordes dobles en cabeceras contiguas. */
+    .versiones-grid thead .cabecera-propiedades-grupo,
+    .versiones-grid thead .cabecera-vigencia-grupo {
+      border-bottom: 1px solid var(--sys-color-divider-strong) !important;
     }
 
-    .vigencia-versiones-grupo {
-      border-inline: 1px solid var(--sys-color-divider-default) !important;
+    .versiones-grid thead .cabecera-propiedades-grupo,
+    .versiones-grid thead .cabecera-propiedades-inicio,
+    .versiones-grid thead .cabecera-vigencia-grupo,
+    .versiones-grid thead .cabecera-vigencia-inicio,
+    .versiones-grid thead .cabecera-acciones-separador {
+      border-left: 1px solid var(--sys-color-divider-strong) !important;
     }
 
     .condicion-divider-inicio {
@@ -624,7 +630,7 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
     { label: 'Inicio', href: '/panel' },
     { label: 'Clasificadores y catálogos' },
     { label: 'Catálogos' },
-    { label: 'CATÁLOGO DE VERSIONES POR PROCESO PRESUPUESTARIO', href: '/procesos/catalogo-versiones' },
+    { label: 'Catálogo de Versiones por Proceso Presupuestario', href: '/procesos/catalogo-versiones' },
     { label: 'Configuración de versiones por proceso presupuestario' },
   ];
   /** Esta pantalla representa el listado de registros; no crea documentos desde el catálogo. */

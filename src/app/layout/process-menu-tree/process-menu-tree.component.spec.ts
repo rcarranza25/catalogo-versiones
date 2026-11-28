@@ -13,9 +13,9 @@ describe('ProcessMenuTreeComponent', () => {
     fixture.detectChanges();
   });
 
-  it('muestra los antecesores al buscar Catálogo de Versiones de Presupuesto', () => {
+  it('muestra los antecesores al buscar Catálogo de Versiones por Proceso Presupuestario', () => {
     const component = fixture.componentInstance;
-    component.onQuery('Catálogo de Versiones de Presupuesto');
+    component.onQuery('Catálogo de Versiones por Proceso Presupuestario');
 
     const clasificadores = component.filteredNodes[0];
     const catalogos = clasificadores.children![0];
@@ -23,7 +23,7 @@ describe('ProcessMenuTreeComponent', () => {
 
     expect(clasificadores.label).toBe('Clasificadores y catálogos');
     expect(catalogos.label).toBe('Catálogos');
-    expect(versiones.label).toBe('Catálogo de Versiones de Presupuesto');
+    expect(versiones.label).toBe('Catálogo de Versiones por Proceso Presupuestario');
   });
 
   it('inicia con Clasificadores y catálogos abierto y los siguientes grupos contraídos', () => {
@@ -40,7 +40,7 @@ describe('ProcessMenuTreeComponent', () => {
   it('muestra únicamente Versiones dentro de Catálogos', () => {
     const catalogos = CATALOG_PROCESS_MENU_TREE[1].children![1];
 
-    expect(catalogos.children!.map(node => node.label)).toEqual(['Catálogo de Versiones de Presupuesto']);
+    expect(catalogos.children!.map(node => node.label)).toEqual(['Catálogo de Versiones por Proceso Presupuestario']);
   });
 
   it('emite la ruta del catálogo al seleccionar Versiones', () => {

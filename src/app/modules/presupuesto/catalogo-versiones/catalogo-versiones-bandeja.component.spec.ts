@@ -16,6 +16,22 @@ describe('CatalogoVersionesBandejaComponent', () => {
     const row = { ...component.rows()[0], estado: 'Inactivo' };
     expect(component.puedeEditarCondiciones(row)).toBeFalse();
   });
+
+  it('delimita los grupos de propiedades y vigencia exclusivamente en ambas filas del encabezado', async () => {
+    const fixture = await TestBed.configureTestingModule({
+      imports: [CatalogoVersionesBandejaComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).createComponent(CatalogoVersionesBandejaComponent);
+    fixture.detectChanges();
+
+    const grid = fixture.nativeElement.querySelector('.versiones-grid') as HTMLTableElement;
+    expect(grid.querySelector('th.cabecera-propiedades-grupo')).not.toBeNull();
+    expect(grid.querySelectorAll('th.cabecera-propiedades-inicio').length).toBe(1);
+    expect(grid.querySelector('th.cabecera-vigencia-grupo')).not.toBeNull();
+    expect(grid.querySelectorAll('th.cabecera-vigencia-inicio').length).toBe(1);
+    expect(grid.querySelector('th.cabecera-acciones-separador')).not.toBeNull();
+    expect(grid.querySelectorAll('tbody .cabecera-propiedades-inicio, tbody .cabecera-vigencia-inicio, tbody .cabecera-acciones-separador').length).toBe(0);
+  });
   beforeEach(() => {
     sessionStorage.clear();
     history.replaceState({}, '', '/');

@@ -7,7 +7,7 @@ import type { PerfilItem } from '../core/api/auth-api.service';
  *
  * Son datos de ejemplo: no hay contraseñas reales ni se validan contra un servidor.
  */
-export const CONTRASENA_DEMO = 'Archivos2027';
+export const CONTRASENA_DEMO = 'Versiones2027';
 
 export interface UsuarioDemo {
   id: string;

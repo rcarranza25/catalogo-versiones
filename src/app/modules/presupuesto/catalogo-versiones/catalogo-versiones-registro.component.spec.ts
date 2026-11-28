@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { CatalogoVersionesRegistroComponent } from './catalogo-versiones-registro.component';
-import { fechaOperacionActual, PROCESO_ASIGNACION, PROCESO_PROGRAMACION_PMP } from './catalogo-versiones-demo.data';
+import { fechaOperacionActual, PROCESO_ASIGNACION, PROCESO_PROGRAMACION_PMP, PROCESO_PROGRAMACION_UE } from './catalogo-versiones-demo.data';
 
 describe('CatalogoVersionesRegistroComponent', () => {
   beforeEach(() => { sessionStorage.clear(); history.replaceState({}, '', '/'); });
@@ -22,6 +22,41 @@ describe('CatalogoVersionesRegistroComponent', () => {
 
     expect(component.esEdicion).toBeFalse();
     expect(component.vigente()).toBeFalse();
+  });
+
+  it('conserva el formulario al cerrar la confirmación de Cancelar y sólo navega al aceptarla', async () => {
+    const { component, router } = await crearComponente();
+    const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    component.confirmarProceso(['apm']);
+    component.cambiarCodigo('8');
+
+    component.cancelar();
+
+    expect(component.confirmacionCancelacionAbierta()).toBeTrue();
+    expect(navegar).not.toHaveBeenCalled();
+
+    component.cerrarConfirmacionCancelacion();
+
+    expect(component.confirmacionCancelacionAbierta()).toBeFalse();
+    expect(component.procesoSeleccionado()?.id).toBe('apm');
+    expect(component.codigo()).toBe('8');
+    expect(navegar).not.toHaveBeenCalled();
+
+    component.cancelar();
+    component.confirmarCancelacion();
+
+    expect(component.confirmacionCancelacionAbierta()).toBeFalse();
+    expect(navegar).toHaveBeenCalledWith('/procesos/catalogo-versiones');
+  });
+
+  it('regresa directamente a la bandeja al cancelar sin cambios pendientes', async () => {
+    const { component, router } = await crearComponente();
+    const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+
+    component.cancelar();
+
+    expect(component.confirmacionCancelacionAbierta()).toBeFalse();
+    expect(navegar).toHaveBeenCalledWith('/procesos/catalogo-versiones');
   });
 
   it('aplica la incompatibilidad de Editable con Disponible, Oficial y Definitiva en el formulario', async () => {
@@ -419,7 +454,7 @@ describe('CatalogoVersionesRegistroComponent', () => {
     } }, '', '/');
     const { component, router } = await crearComponente();
     const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
-    component.estado.set('inactivo');
+    component.cambiarEstado('inactivo');
 
     expect(component.mostrarAlertaInactivacion()).toBeTrue();
     expect(component.mensajeConfirmacionInactivacion()).toContain('Vigente, Oficial');
@@ -428,7 +463,7 @@ describe('CatalogoVersionesRegistroComponent', () => {
 
     expect(component.confirmacionGrabacionAbierta()).toBeTrue();
     expect(component.tituloConfirmacionGrabacion()).toBe('¿Desea guardar los cambios?');
-    expect(component.descripcionConfirmacionGrabacion()).toBe('Los cambios realizados en la versión de presupuesto quedarán registrados.');
+    expect(component.descripcionConfirmacionGrabacion()).toBe('Los cambios realizados en la versión quedarán registrados.');
     expect(navegar).not.toHaveBeenCalled();
 
     component.confirmarGrabacion();
@@ -517,7 +552,7 @@ describe('CatalogoVersionesRegistroComponent', () => {
     } }, '', '/');
     const { component, router } = await crearComponente();
     const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
-    component.estado.set('inactivo');
+    component.cambiarEstado('inactivo');
     component.cerrarAlertaInactivacion();
 
     expect(component.mostrarAlertaInactivacion()).toBeFalse();
@@ -542,7 +577,7 @@ describe('CatalogoVersionesRegistroComponent', () => {
     } }, '', '/');
     const { component, router } = await crearComponente();
     const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
-    component.estado.set('inactivo');
+    component.cambiarEstado('inactivo');
 
     component.grabar();
 
@@ -573,26 +608,62 @@ describe('CatalogoVersionesRegistroComponent', () => {
     expect(navegar).not.toHaveBeenCalled();
   });
 
-  it('prioriza el bloqueo de una versión activa vinculada sobre la advertencia de inactivación', async () => {
+  it('rechaza inmediatamente la inactivación de PCM 5 referenciada por Pliego 1 y conserva el formulario', async () => {
     sessionStorage.setItem('siaf.catalogo-versiones.session.v1', JSON.stringify([{
-      id: 204, anio: '2027', proceso: PROCESO_PROGRAMACION_PMP, codigo: '11', nombre: 'Versión dependiente', descripcion: 'Descripción dependiente',
+      id: 204, anio: '2027', proceso: PROCESO_PROGRAMACION_UE, codigo: '1', nombre: 'Versión del Pliego', descripcion: 'Descripción dependiente',
       editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: false,
       estado: 'Activo', desde: '01/01/2026', hasta: '-', auditadoEn: '01/01/2026 08:00',
-      vinculada: { anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '12', nombre: 'Versión de origen' },
+      vinculada: { anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '5', nombre: 'Versión PCM' },
     }]));
     history.replaceState({ edicionVersion: true, registroVersion: {
-      id: 205, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '12', nombre: 'Versión de origen', descripcion: 'Descripción de origen',
-      editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: true,
+      id: 205, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '5', nombre: 'Versión PCM', descripcion: 'Descripción de origen',
+      editable: false, pliego: false, vigente: true, oficial: true, definitiva: true, disponible: true,
       estado: 'Activo', desde: '01/01/2026', hasta: '-', auditadoEn: '01/01/2026 08:00',
     } }, '', '/');
     const { component, router } = await crearComponente();
     const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);
-    component.estado.set('inactivo');
-
-    component.grabar();
+    component.cambiarNombre('Nombre sin guardar');
+    component.cambiarEstado('inactivo');
 
     expect(component.mostrarAlertaInactivacion()).toBeFalse();
-    expect(component.mensajeValidacion()).toContain('No se puede inactivar la versión porque está vinculada');
+    expect(component.estado()).toBe('activo');
+    expect(component.nombre()).toBe('Nombre sin guardar');
+    expect(component.mensajeValidacion()).toContain('No es posible inactivar la versión porque se encuentra vinculada a otra versión activa del catálogo.');
+    expect(component.mensajeValidacion()).toContain('«1 — Versión del Pliego»');
     expect(navegar).not.toHaveBeenCalled();
+
+    component.cerrarMensajeValidacion();
+
+    expect(component.mensajeValidacion()).toBe('');
+    expect(component.estado()).toBe('activo');
+    expect(component.nombre()).toBe('Nombre sin guardar');
+    expect(component.mostrarAlertaInactivacion()).toBeFalse();
+
+    component.cambiarEstado('inactivo');
+
+    expect(component.mensajeValidacion()).toContain('No es posible inactivar la versión porque se encuentra vinculada a otra versión activa del catálogo.');
+    expect(component.estado()).toBe('activo');
+    expect(component.nombre()).toBe('Nombre sin guardar');
+  });
+
+  it('no aplica RN-GEN-025 al desmarcar Disponible', async () => {
+    sessionStorage.setItem('siaf.catalogo-versiones.session.v1', JSON.stringify([{
+      id: 206, anio: '2027', proceso: PROCESO_PROGRAMACION_UE, codigo: '1', nombre: 'Versión del Pliego', descripcion: 'Descripción dependiente',
+      editable: false, pliego: false, vigente: false, oficial: false, definitiva: false, disponible: false,
+      estado: 'Activo', desde: '01/01/2026', hasta: '-', auditadoEn: '01/01/2026 08:00',
+      vinculada: { anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '5', nombre: 'Versión PCM' },
+    }]));
+    history.replaceState({ edicionVersion: true, registroVersion: {
+      id: 207, anio: '2027', proceso: PROCESO_ASIGNACION, codigo: '5', nombre: 'Versión PCM', descripcion: 'Descripción de origen',
+      editable: false, pliego: false, vigente: true, oficial: true, definitiva: true, disponible: true,
+      estado: 'Activo', desde: '01/01/2026', hasta: '-', auditadoEn: '01/01/2026 08:00',
+    } }, '', '/');
+    const { component } = await crearComponente();
+
+    component.cambiarDisponible(false);
+
+    expect(component.estado()).toBe('activo');
+    expect(component.disponible()).toBeFalse();
+    expect(component.mensajeValidacion()).toBe('');
   });
 });

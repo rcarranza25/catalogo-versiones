@@ -169,7 +169,7 @@ export const CATALOG_PROCESS_MENU_TREE: ProcessMenuNode[] = [
         children: [
           {
             id: 'catalogo-versiones',
-            label: 'Catálogo de Versiones de Presupuesto',
+            label: 'Catálogo de Versiones por Proceso Presupuestario',
             moduleRoute: '/procesos/catalogo-versiones',
           },
         ],
