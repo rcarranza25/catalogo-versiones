@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
@@ -10,12 +11,15 @@ import { EmptySectionComponent } from '../../../shared/ui/empty-section/empty-se
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
 import { CheckboxComponent } from '../../../shared/ui/checkbox/checkbox.component';
 import { DateTimePickerComponent } from '../../../shared/ui/date-time-picker/date-time-picker.component';
+import { IconComponent } from '../../../shared/ui/icon/icon.component';
+import { MessageBoxComponent } from '../../../shared/ui/message-box/message-box.component';
 import { ModalComponent } from '../../../shared/ui/modal/modal.component';
+import { PopoverComponent } from '../../../shared/ui/popover/popover.component';
 import { RadioComponent } from '../../../shared/ui/radio/radio.component';
 import { SummaryCardComponent, SummaryCardField } from '../../../shared/ui/summary-card/summary-card.component';
 import { TextAreaControlComponent } from '../../../shared/ui/text-area-control/text-area-control.component';
 import { TextFieldComponent } from '../../../shared/ui/text-field/text-field.component';
-import { ANIO_DEMO, fechaOperacionActual, normalizarProcesoDemo, PROCESOS_VERSIONES_DEMO } from './catalogo-versiones-demo.data';
+import { ANIO_DEMO, fechaOperacionActual, normalizarProcesoDemo, presentarCodigoNombre, presentarDatoVersion, presentarProcesoVersion, PROCESOS_VERSIONES_DEMO } from './catalogo-versiones-demo.data';
 
 type ProcesoDemo = { id: string; codigo: string; nombre: string };
 type VersionVinculadaDemo = { id: string; anio: string; proceso: string; codigo: string; nombre: string };
@@ -26,15 +30,16 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
 @Component({
   selector: 'siaf-catalogo-versiones-registro',
   standalone: true,
-  imports: [BreadcrumbComponent, PageHeaderComponent, AlertComponent, EmptySectionComponent, SelectionSideNavComponent, ButtonComponent, CheckboxComponent, DateTimePickerComponent, ModalComponent, RadioComponent, SummaryCardComponent, TextAreaControlComponent, TextFieldComponent],
+  imports: [BreadcrumbComponent, PageHeaderComponent, AlertComponent, EmptySectionComponent, SelectionSideNavComponent, ButtonComponent, CheckboxComponent, DateTimePickerComponent, IconComponent, MessageBoxComponent, ModalComponent, PopoverComponent, RadioComponent, SummaryCardComponent, TextAreaControlComponent, TextFieldComponent],
   template: `
     <main class="min-h-[calc(100vh-56px)] overflow-x-hidden bg-[var(--sys-color-bg-surfaces-surface-lowest)] text-text">
       <siaf-breadcrumb [items]="breadcrumbs" />
       <siaf-page-header title="CONFIGURACIÓN DE VERSIONES POR PROCESO PRESUPUESTARIO" />
 
       <section class="w-full p-siaf-md">
-        <article class="w-full rounded-siaf-md bg-surface p-siaf-md">
-          <header class="flex min-h-10 items-center justify-between gap-siaf-md">
+        <article class="formulario-contenedor w-full rounded-siaf-md bg-surface">
+          <div class="formulario-contenido">
+          <header class="formulario-encabezado flex min-h-10 items-center justify-between gap-siaf-md">
             <h2 class="m-0 text-base font-bold uppercase tracking-[0.02px] text-text">{{ esEdicion ? 'EDITAR REGISTRO DE VERSIÓN' : 'AGREGAR REGISTRO DE VERSIÓN' }}</h2>
             <div class="flex shrink-0 items-center gap-siaf-xs">
               <siaf-button variant="outline" (click)="cancelar()">Cancelar</siaf-button>
@@ -48,7 +53,7 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
             </div>
           }
 
-          <div class="mt-siaf-lg grid gap-siaf-lg">
+          <div class="formulario-cuerpo mt-siaf-lg">
             @if (mensajeValidacion()) {
               <siaf-alert
                 data-msg-012
@@ -59,10 +64,11 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
                 (closed)="cerrarMensajeValidacion()"
               />
             }
-            <section class="grid gap-siaf-md">
-              <div class="max-w-[294px]"><siaf-input label="Año" [required]="true" [autoSuccess]="false" [disabled]="esEdicion" [error]="errorAnio()" [value]="anio()" (valueChange)="cambiarAnio($any($event))" (blurred)="validarAnioAlSalir()" /></div>
-              @if (procesoSeleccionado()) {
-                <section class="grid gap-siaf-md">
+            <section class="formulario-seccion">
+              <div class="formulario-fila-superior">
+                <div class="formulario-campo-corto"><siaf-input label="Año" [required]="true" [autoSuccess]="false" [disabled]="esEdicion" [error]="errorAnio()" [value]="anio()" (valueChange)="cambiarAnio($any($event))" (blurred)="validarAnioAlSalir()" /></div>
+                @if (procesoSeleccionado()) {
+                  <section class="formulario-proceso">
                   <div class="flex min-h-10 items-center justify-between gap-siaf-md">
                     <h3 class="m-0 text-sm font-bold uppercase text-text">Proceso</h3>
                     <siaf-button
@@ -83,80 +89,102 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
                       (closed)="retirarProceso()"
                     />
                   </div>
-                </section>
-              } @else {
-                <div
+                  </section>
+                } @else {
+                  <div
                   class="rounded-siaf-sm"
                   [class.border-2]="errorProceso()"
                   [class.border-[var(--sys-color-border-feedback-danger)]]="errorProceso()"
                   [attr.aria-invalid]="errorProceso() ? 'true' : null"
                 >
-                  <empty-section title="Proceso" message="No se ha seleccionado ningún proceso. Haga clic en el botón para realizar una selección." (actionClicked)="abrirSelectorProceso()" />
-                </div>
-              }
-              <h3 class="m-0 text-sm font-bold uppercase text-text">Datos de versión</h3>
-              <div class="grid gap-siaf-lg md:grid-cols-3">
-                <siaf-input class="md:col-span-1" label="Código" [required]="true" [autoSuccess]="false" [disabled]="esEdicion || !procesoSeleccionado()" [error]="errorCodigo()" [value]="codigo()" (valueChange)="cambiarCodigo($any($event))" (blurred)="validarCodigoAlSalir()" />
-                <siaf-input class="md:col-span-2" label="Nombre" [required]="true" [autoSuccess]="false" [disabled]="!procesoSeleccionado() || edicionInactiva()" [error]="errorNombre()" [value]="nombre()" (valueChange)="cambiarNombre($any($event))" />
+                    <empty-section title="Proceso" message="No se ha seleccionado ningún proceso. Haga clic en el botón para realizar una selección." (actionClicked)="abrirSelectorProceso()" />
+                  </div>
+                }
               </div>
-              <text-area-control placeholder="Descripción" [required]="true" [autoSuccess]="false" [disabled]="!procesoSeleccionado() || edicionInactiva()" [error]="errorDescripcion()" [maxlength]="500" [value]="descripcion()" (valueChange)="cambiarDescripcion($event)" />
+              <h3 class="m-0 text-sm font-bold uppercase text-text">Datos de versión</h3>
+              <div class="formulario-fila-datos">
+                <siaf-input class="catalogo-versiones-valor-input formulario-codigo" label="Código" [required]="true" [autoSuccess]="false" [disabled]="esEdicion || !procesoSeleccionado()" [error]="errorCodigo()" [value]="codigo()" (valueChange)="cambiarCodigo($any($event))" (blurred)="validarCodigoAlSalir()" />
+                <siaf-input class="catalogo-versiones-valor-input min-w-0" label="Nombre" [required]="true" [autoSuccess]="false" [disabled]="!procesoSeleccionado() || edicionInactiva()" [error]="errorNombre()" [value]="nombre()" (valueChange)="cambiarNombre($any($event))" />
+              </div>
+              <text-area-control class="catalogo-versiones-valor-input descripcion-version block w-full" [class.descripcion-vacia]="!descripcion()" placeholder="Descripción" [required]="true" [autoSuccess]="false" [disabled]="!procesoSeleccionado() || edicionInactiva()" [error]="errorDescripcion()" [maxlength]="500" [value]="descripcion()" (valueChange)="cambiarDescripcion($event)" />
             </section>
 
-            <section class="grid gap-siaf-md">
+            <section class="formulario-seccion">
               <h3 class="m-0 text-sm font-bold uppercase text-text">Propiedades de versión</h3>
-              <div class="grid grid-cols-1 gap-siaf-xs sm:grid-cols-2 lg:grid-cols-3 lg:gap-siaf-lg 2xl:grid-cols-6">
+              <div class="formulario-propiedades">
                 <siaf-checkbox label="Editable" [checked]="editable()" [disabled]="edicionInactiva()" (checkedChange)="cambiarEditable($event)" />
-                <siaf-checkbox label="Registro del Pliego" [checked]="pliego()" [disabled]="edicionInactiva()" (checkedChange)="pliego.set($event)" />
+                <siaf-checkbox label="Registro del pliego" [checked]="pliego()" [disabled]="edicionInactiva()" (checkedChange)="pliego.set($event)" />
                 <siaf-checkbox label="Vigente" [checked]="vigente()" [disabled]="edicionInactiva()" (checkedChange)="vigente.set($event)" />
                 <siaf-checkbox label="Oficial" [checked]="oficial()" [disabled]="edicionInactiva()" (checkedChange)="cambiarOficial($event)" />
                 <siaf-checkbox label="Definitiva" [checked]="definitiva()" [disabled]="edicionInactiva()" (checkedChange)="cambiarDefinitiva($event)" />
-                <div>
-                  <siaf-checkbox label="Disponible" [checked]="disponible()" [disabled]="edicionInactiva()" (checkedChange)="cambiarDisponible($event)" />
-                </div>
+                <siaf-checkbox label="Disponible" [checked]="disponible()" [disabled]="edicionInactiva()" (checkedChange)="cambiarDisponible($event)" />
               </div>
             </section>
 
-            @if (versionVinculadaSeleccionada()) {
-              <section class="grid gap-siaf-md">
-                <div class="flex min-h-10 items-center justify-between gap-siaf-md">
+            <section class="formulario-seccion">
+              <div class="flex min-h-10 items-center justify-between gap-siaf-md">
+                <div class="flex min-w-0 items-center gap-siaf-sm">
                   <h3 class="m-0 text-sm font-bold uppercase text-text">Versión vinculada</h3>
-                  <siaf-button variant="accent" icon="search" [iconOnly]="true" ariaLabel="Buscar versión vinculada" [disabled]="edicionInactiva()" (click)="abrirSelectorVersionVinculada()" />
+                  <siaf-popover
+                    [open]="popoverVersionVinculadaAbierto()"
+                    title="¿Qué es una versión vinculada?"
+                    text="Versión activa y disponible de otro proceso del mismo año que se usa como fuente de esta versión."
+                    [actions]="accionesPopoverVersionVinculada"
+                    [fixed]="true"
+                    [panelWidth]="486"
+                    (closed)="popoverVersionVinculadaAbierto.set(false)"
+                    (action)="popoverVersionVinculadaAbierto.set(false)"
+                  >
+                    <button
+                      popover-trigger
+                      class="version-vinculada-ayuda inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--sys-color-icon-neutral-medium)] transition hover:bg-surface-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sys-color-border-states-focus)]"
+                      type="button"
+                      aria-label="Información sobre versión vinculada"
+                      [attr.aria-expanded]="popoverVersionVinculadaAbierto()"
+                      (click)="alternarPopoverVersionVinculada()"
+                    >
+                      <siaf-icon name="info" variant="outlined" [size]="28" />
+                    </button>
+                  </siaf-popover>
                 </div>
+                <siaf-button variant="accent" icon="search" [iconOnly]="true" ariaLabel="Buscar versión vinculada" [disabled]="!procesoSeleccionado() || edicionInactiva()" (click)="abrirSelectorVersionVinculada()" />
+              </div>
+              @if (versionVinculadaSeleccionada()) {
                 <div class="version-vinculada-card">
                   <siaf-summary-card [fields]="camposVersionVinculada()" [bordered]="true" [showIndicator]="true" [showClose]="!edicionInactiva()" closeLabel="Quitar versión vinculada" (closed)="retirarVersionVinculada()" />
                 </div>
-              </section>
-            } @else {
-              <empty-section title="Versión vinculada" message="No se ha seleccionado ninguna versión. Haga clic en el botón para realizar una selección." [disabled]="!procesoSeleccionado() || edicionInactiva()" (actionClicked)="abrirSelectorVersionVinculada()">
+              } @else {
+                <message-box text="No se ha seleccionado ninguna versión. Haga clic en el botón para realizar una selección." />
                 @if (!versionesVinculables().length && alertaVersionVinculadaVisible()) {
                   <siaf-alert tone="info" title="No existen versiones disponibles para vincular." [showClose]="true" (closed)="cerrarAlertaVersionVinculada()" />
                 }
-              </empty-section>
-            }
+              }
+            </section>
 
-            <section class="grid gap-siaf-md">
+            <section class="formulario-seccion">
               <h3 class="m-0 text-sm font-bold uppercase text-text">Vigencia de versión</h3>
-              <div class="grid items-start gap-siaf-lg md:grid-cols-3">
-                <siaf-radio-group label="Estado" name="estado-version" [inline]="true" [disabled]="!esEdicion" [options]="estados" [value]="estado()" (valueChange)="cambiarEstado($event)" />
-                <siaf-date-time-picker label="Fecha desde" [fullWidth]="true" [defaultToToday]="false" [value]="fechaDesde()" [disabled]="true" [hint]="!esEdicion ? 'Será asignada cuando se grabe el registro.' : ''" />
-                <siaf-date-time-picker label="Fecha hasta" [fullWidth]="true" [defaultToToday]="false" [value]="fechaHasta()" [displayValueOverride]="fechaHastaPendienteDeCierre() ? '-' : ''" [disabled]="true" [hint]="fechaHastaPendienteDeCierre() ? 'Será asignada cuando se grabe el registro' : ''" />
+              <div class="formulario-fila-vigencia">
+                <siaf-radio-group class="formulario-estado" label="Estado" name="estado-version" [inline]="true" [disabled]="!esEdicion" [options]="estados" [value]="estado()" (valueChange)="cambiarEstado($event)" />
+                <siaf-date-time-picker class="formulario-fecha" label="Fecha desde" [fullWidth]="true" [defaultToToday]="false" [value]="fechaDesde()" [disabled]="true" [hint]="!esEdicion ? 'Será asignada cuando se grabe el registro.' : ''" />
+                <siaf-date-time-picker class="formulario-fecha" label="Fecha hasta" [fullWidth]="true" [defaultToToday]="false" [value]="fechaHasta()" [displayValueOverride]="fechaHastaPendienteDeCierre() ? '-' : ''" [disabled]="true" [hint]="fechaHastaPendienteDeCierre() ? 'Será asignada cuando se grabe el registro' : ''" />
               </div>
             </section>
+          </div>
           </div>
         </article>
       </section>
 
       <siaf-selection-side-nav
+        class="catalogo-versiones-selector catalogo-versiones-selector-procesos"
         title="Selección de procesos"
         mode="single"
         idKey="id"
         [open]="selectorProcesoAbierto()"
         [columns]="columnasProceso"
-        [rows]="procesosFiltrados()"
+        [rows]="procesosParaPresentacion()"
         [searchValue]="busquedaProceso()"
         [selectedIds]="procesoTemporalIds()"
         [paginated]="true"
-        [showTopPagination]="true"
         [showRowsPerPage]="true"
         [pageSize]="10"
         [totalItems]="procesosSeleccionables.length"
@@ -168,22 +196,22 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
       />
 
       <siaf-selection-side-nav
+        class="catalogo-versiones-selector catalogo-versiones-selector-versiones"
         title="Selección de versiones"
         mode="single"
         idKey="id"
         [open]="selectorVersionVinculadaAbierto()"
         [columns]="columnasVersionVinculada"
-        [rows]="versionesVinculables()"
+        [rows]="versionesVinculablesParaPresentacion()"
         [selectedIds]="versionVinculadaTemporalIds()"
         [paginated]="true"
-        [showTopPagination]="true"
         [showRowsPerPage]="true"
         [pageSize]="10"
         [totalItems]="versionesVinculables().length"
         [totalPages]="1"
         (selectionChange)="versionVinculadaTemporalIds.set($event)"
         (accepted)="confirmarVersionVinculada($event)"
-        (closed)="selectorVersionVinculadaAbierto.set(false)"
+        (closed)="cerrarSelectorVersionVinculada()"
       />
 
       <siaf-modal
@@ -212,22 +240,181 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
     </main>
   `,
   styles: `
+    /* Límites locales del content-body. Se ajustan por ancho útil CSS, sin
+       escalar tipografías ni controles del UI Kit. */
+    .formulario-contenido {
+      box-sizing: border-box;
+      width: 100%;
+      max-width: none;
+      margin-inline: auto;
+      padding: 16px 24px;
+    }
+
+    /* El umbral usa el ancho útil de la card, no el viewport: así el menú
+       lateral y el zoom no activan márgenes blancos antes de tiempo. */
+    .formulario-contenedor { container-type: inline-size; }
+
+    @container (min-width: 1480px) {
+      .formulario-contenido {
+        max-width: clamp(1480px, calc(30cqw + 1036px), 1760px);
+      }
+    }
+
+    .formulario-cuerpo,
+    .formulario-seccion,
+    .formulario-proceso {
+      display: grid;
+    }
+
+    .formulario-cuerpo { gap: 24px; }
+    .formulario-seccion,
+    .formulario-proceso { gap: 16px; }
+
+    .formulario-fila-superior,
+    .formulario-fila-datos {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      align-items: end;
+      column-gap: 24px;
+      row-gap: 16px;
+    }
+
+    .formulario-campo-corto,
+    .formulario-codigo,
+    .formulario-estado {
+      display: block;
+      width: 240px;
+      min-width: 0;
+    }
+
+    .formulario-fila-vigencia {
+      display: grid;
+      grid-template-columns: 240px 320px 320px;
+      align-items: start;
+      column-gap: 24px;
+      row-gap: 16px;
+    }
+
+    /* Seis pistas equivalentes: cada propiedad llena su fracción disponible
+       y pasa a una nueva fila sin repartir espacios vacíos de forma artificial. */
+    .formulario-propiedades {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      align-items: center;
+      gap: 16px;
+    }
+
+    .formulario-propiedades > siaf-checkbox { min-width: 0; }
+
+    /* Figma: Descripción parte de una superficie total de 60 px. Al ingresar
+       texto se libera este ajuste para que el control institucional continúe
+       creciendo automáticamente según su contenido. */
+    :host ::ng-deep text-area-control.descripcion-version.descripcion-vacia textarea {
+      min-height: 24px !important;
+      height: 24px !important;
+    }
+
+    /* El rótulo Estado ocupa la primera fila; las opciones conservan su alto
+       institucional de 40 px y se alinean con la caja de las fechas. */
+    :host ::ng-deep siaf-radio-group.formulario-estado fieldset {
+      display: grid;
+      grid-template-columns: repeat(2, max-content);
+      grid-template-rows: auto 40px;
+      align-items: center;
+      column-gap: var(--sys-spacing-base-md, 16px);
+      row-gap: 0;
+    }
+
+    :host ::ng-deep siaf-radio-group.formulario-estado legend { grid-column: 1 / -1; }
+    :host ::ng-deep siaf-radio-group.formulario-estado label { align-self: center; }
+
+    .formulario-fecha {
+      display: block;
+      width: 320px;
+      max-width: 100%;
+    }
+
+    @media (max-width: 1080px) {
+      .formulario-fila-vigencia {
+        grid-template-columns: 240px minmax(0, 320px);
+      }
+    }
+
+    @media (max-width: 760px) {
+      .formulario-contenido { padding-inline: 16px; }
+      .formulario-encabezado { flex-wrap: wrap; }
+      .formulario-fila-superior,
+      .formulario-fila-datos,
+      .formulario-fila-vigencia { grid-template-columns: minmax(0, 1fr); }
+      .formulario-campo-corto,
+      .formulario-codigo,
+      .formulario-estado,
+      .formulario-fecha { width: 100%; max-width: none; }
+      .formulario-propiedades { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+    }
+
     :host ::ng-deep siaf-breadcrumb nav,
     :host ::ng-deep siaf-page-header header { padding-left: var(--sys-padding-base-md, 16px); padding-right: var(--sys-padding-base-md, 16px); }
     :host ::ng-deep siaf-breadcrumb nav { height: auto; min-height: 40px; padding-top: var(--sys-padding-base-md, 16px); padding-bottom: var(--sys-padding-base-md, 16px); }
     :host ::ng-deep siaf-page-header header { padding-top: var(--sys-padding-base-md, 16px); padding-bottom: var(--sys-padding-base-md, 16px); }
     :host ::ng-deep .proceso-seleccionado-bloqueado siaf-summary-card button { pointer-events: none; cursor: not-allowed; opacity: 0.45; }
 
-    /* La card vinculada conserva el componente del UI Kit, con una distribución propia para sus cuatro datos. */
-    :host ::ng-deep .version-vinculada-card siaf-summary-card section { align-items: flex-start; }
+    /* Mayúsculas solo en el valor introducido o mostrado por el catálogo;
+       las etiquetas y ayudas del UI Kit permanecen sin alteración. */
+    :host ::ng-deep .catalogo-versiones-valor-input input,
+    :host ::ng-deep .catalogo-versiones-valor-input textarea {
+      text-transform: uppercase;
+    }
+
+    /* Distribución local de las cards: conserva el contenedor MD2, indicador,
+       padding y acción institucional; sólo redefine la retícula de sus datos. */
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section { align-items: center; }
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section > div {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      align-items: start;
+      min-width: 0;
+      column-gap: 16px;
+      row-gap: 16px;
+    }
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section > div > div {
+      min-width: 0;
+      flex: none;
+      min-height: 44px;
+      align-content: start;
+    }
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section > div > div > span,
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section > div > div > div,
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section > div > div > div > span {
+      height: auto;
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+    }
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section > div > div > div { align-items: flex-start; }
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section > div > div > div > span { overflow-wrap: anywhere; }
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section > div > div:first-child > div > span {
+      overflow-wrap: normal;
+      white-space: nowrap;
+    }
+    :host ::ng-deep .proceso-seleccionado siaf-summary-card section > button { align-self: center; }
+
+    /* Año y Código se mantienen compactos; Proceso y Nombre reparten el
+       remanente en proporción 3:4, tal como la maqueta aprobada. */
+    :host ::ng-deep .version-vinculada-card siaf-summary-card section { align-items: center; }
     :host ::ng-deep .version-vinculada-card siaf-summary-card section > div {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: 80px minmax(0, 3fr) 92px minmax(0, 4fr);
       align-items: start;
+      min-width: 0;
+      column-gap: 16px;
+      row-gap: 16px;
     }
     :host ::ng-deep .version-vinculada-card siaf-summary-card section > div > div {
       min-width: 0;
       flex: none;
+      min-height: 62px;
+      align-content: start;
     }
     :host ::ng-deep .version-vinculada-card siaf-summary-card section > div > div > span,
     :host ::ng-deep .version-vinculada-card siaf-summary-card section > div > div > div,
@@ -244,11 +431,102 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
       overflow-wrap: normal;
       white-space: nowrap;
     }
-    :host ::ng-deep .version-vinculada-card siaf-summary-card section > button { align-self: flex-start; }
+    :host ::ng-deep .version-vinculada-card siaf-summary-card section > button { align-self: center; }
 
-    @media (min-width: 640px) {
+    /* Side panels del catálogo: el shell institucional se conserva, pero estas
+       dos instancias limitan su ancho y delegan el único scroll vertical al
+       cuerpo interno. Esto evita que el panel y la página compitan por el
+       desplazamiento. */
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector .siaf-sidepanel-overlay {
+      align-items: flex-start;
+      overscroll-behavior: contain;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector aside {
+      height: 88dvh !important;
+      max-height: 88dvh;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-procesos aside {
+      width: 76vw !important;
+      max-width: none;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones aside {
+      width: 82vw !important;
+      max-width: none;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector aside > div {
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector .siaf-sidepanel-table-scroll {
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: visible;
+      overscroll-behavior-inline: contain;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector table {
+      table-layout: fixed;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-procesos table { min-width: 560px; }
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones table { min-width: 960px; }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector tr {
+      height: auto;
+      min-height: 48px;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector th,
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector td {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      vertical-align: middle;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector th:first-child,
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector td:first-child {
+      width: 48px;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-procesos th:nth-child(2),
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-procesos td:nth-child(2) {
+      width: 160px;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones th:nth-child(2),
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones td:nth-child(2) {
+      width: 80px;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones th:nth-child(3),
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones td:nth-child(3) {
+      width: 33%;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones th:nth-child(4),
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones td:nth-child(4) {
+      width: 92px;
+    }
+
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones th:nth-child(5),
+    :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones td:nth-child(5) {
+      width: 44%;
+    }
+
+    @media (max-width: 760px) {
+      :host ::ng-deep .proceso-seleccionado siaf-summary-card section > div {
+        grid-template-columns: minmax(0, 1fr);
+      }
       :host ::ng-deep .version-vinculada-card siaf-summary-card section > div {
-        grid-template-columns: minmax(0, 8fr) minmax(0, 42fr) minmax(0, 8fr) minmax(0, 42fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
   `,
@@ -257,6 +535,7 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
 export class CatalogoVersionesRegistroComponent {
   private readonly router = inject(Router);
   private readonly title = inject(Title);
+  private readonly document = inject(DOCUMENT);
   private readonly registroEdicion = history.state?.['registroVersion'] as RegistroVersionState | undefined;
   readonly esEdicion = Boolean(history.state?.['edicionVersion'] && this.registroEdicion);
   readonly versionCincoActualizada = Boolean(history.state?.['versionCincoActualizada']);
@@ -289,7 +568,7 @@ export class CatalogoVersionesRegistroComponent {
     { label: 'Configuración de versiones por proceso presupuestario', href: '/procesos/catalogo-versiones' },
     { label: this.esEdicion ? 'Editar registro' : 'Agregar registro' },
   ];
-  readonly estados = [{ label: 'Activo', value: 'activo' }, { label: 'Inactivo', value: 'inactivo' }];
+  readonly estados = [{ label: 'ACTIVO', value: 'activo' }, { label: 'INACTIVO', value: 'inactivo' }];
   readonly procesos: ProcesoDemo[] = PROCESOS_VERSIONES_DEMO;
   /** RN-GEN-002: el proceso PMP padre se conserva como dato, pero no es seleccionable. */
   readonly procesosSeleccionables = this.procesos.filter(proceso => proceso.id !== 'pmp');
@@ -305,6 +584,16 @@ export class CatalogoVersionesRegistroComponent {
   ];
   readonly selectorProcesoAbierto = signal(false);
   readonly selectorVersionVinculadaAbierto = signal(false);
+  readonly popoverVersionVinculadaAbierto = signal(false);
+  readonly accionesPopoverVersionVinculada = [{ label: 'Entendido' }];
+  private readonly bloquearScrollPorSelector = effect(onCleanup => {
+    if (!this.selectorProcesoAbierto() && !this.selectorVersionVinculadaAbierto()) return;
+
+    const body = this.document.body;
+    const overflowPrevio = body.style.overflow;
+    body.style.overflow = 'hidden';
+    onCleanup(() => { body.style.overflow = overflowPrevio; });
+  });
   readonly confirmacionGrabacionAbierta = signal(false);
   readonly confirmacionCancelacionAbierta = signal(false);
   readonly grabando = signal(false);
@@ -334,20 +623,26 @@ export class CatalogoVersionesRegistroComponent {
       ? this.procesosSeleccionables
       : this.procesosSeleccionables.filter(({ codigo, nombre }) => `${codigo} ${nombre}`.toLowerCase().includes(termino));
   });
+  /** Filas de side panel con transformación exclusiva de presentación. */
+  readonly procesosParaPresentacion = computed(() => this.procesosFiltrados().map(proceso => ({
+    ...proceso,
+    codigo: presentarDatoVersion(proceso.codigo),
+    nombre: presentarDatoVersion(proceso.nombre),
+  })));
   readonly camposProcesoSeleccionado = computed<SummaryCardField[]>(() => {
     const proceso = this.procesoSeleccionado();
     return proceso ? [
-      { label: 'Código', value: proceso.codigo },
-      { label: 'Nombre', value: proceso.nombre },
+      { label: 'Código', value: presentarDatoVersion(proceso.codigo) },
+      { label: 'Nombre', value: presentarDatoVersion(proceso.nombre) },
     ] : [];
   });
   readonly camposVersionVinculada = computed<SummaryCardField[]>(() => {
     const version = this.versionVinculadaSeleccionada();
     return version ? [
-      { label: 'Año', value: version.anio },
-      { label: 'Proceso', value: version.proceso },
-      { label: 'Código', value: version.codigo },
-      { label: 'Nombre', value: version.nombre },
+      { label: 'Año', value: presentarDatoVersion(version.anio) },
+      { label: 'Proceso', value: presentarProcesoVersion(version.proceso) },
+      { label: 'Código', value: presentarDatoVersion(version.codigo) },
+      { label: 'Nombre', value: presentarDatoVersion(version.nombre) },
     ] : [];
   });
   readonly versionesVinculables = computed<VersionVinculadaDemo[]>(() => {
@@ -358,11 +653,18 @@ export class CatalogoVersionesRegistroComponent {
       .filter(registro => registro.disponible && registro.estado === 'Activo' && registro.anio === this.anio() && registro.proceso !== procesoActual)
       .map(registro => ({ id: String(registro.id), anio: registro.anio, proceso: registro.proceso, codigo: registro.codigo, nombre: registro.nombre }));
   });
-  readonly opcionesVersionesVinculables = computed(() => this.versionesVinculables().map(version => ({ value: version.id, label: `${version.codigo} — ${version.nombre}` })));
+  readonly versionesVinculablesParaPresentacion = computed(() => this.versionesVinculables().map(version => ({
+    ...version,
+    anio: presentarDatoVersion(version.anio),
+    proceso: presentarProcesoVersion(version.proceso),
+    codigo: presentarDatoVersion(version.codigo),
+    nombre: presentarDatoVersion(version.nombre),
+  })));
+  readonly opcionesVersionesVinculables = computed(() => this.versionesVinculables().map(version => ({ value: version.id, label: presentarCodigoNombre(version.codigo, version.nombre) })));
   readonly mensajeConflictoDisponible = computed(() => {
     const conflicto = this.conflictoDisponible();
     return conflicto
-      ? `La versión ${conflicto.codigo} — ${conflicto.nombre} de este proceso ya se encuentra disponible. Retire esa condición antes de establecer otra versión como disponible.`
+      ? `La versión ${presentarCodigoNombre(conflicto.codigo, conflicto.nombre)} de este proceso ya se encuentra disponible. Retire esa condición antes de establecer otra versión como disponible.`
       : '';
   });
   readonly codigo = signal(this.registroEdicion?.codigo ?? '');
@@ -477,10 +779,16 @@ export class CatalogoVersionesRegistroComponent {
     this.selectorVersionVinculadaAbierto.set(true);
   }
 
+  alternarPopoverVersionVinculada(): void {
+    this.popoverVersionVinculadaAbierto.update(abierto => !abierto);
+  }
+
   confirmarVersionVinculada(ids: string[]): void {
     this.seleccionarVersionVinculada(ids[0] ?? '');
     this.selectorVersionVinculadaAbierto.set(false);
   }
+
+  cerrarSelectorVersionVinculada(): void { this.selectorVersionVinculadaAbierto.set(false); }
 
   retirarVersionVinculada(): void { this.limpiarVersionVinculada(); }
 
@@ -807,7 +1115,7 @@ export class CatalogoVersionesRegistroComponent {
     );
 
     if (!referenciasActivas.length) return '';
-    const identificaciones = referenciasActivas.map(registro => `«${registro.codigo} — ${registro.nombre}»`);
+    const identificaciones = referenciasActivas.map(registro => `«${presentarCodigoNombre(registro.codigo, registro.nombre)}»`);
     return `No es posible inactivar la versión porque se encuentra vinculada a otra versión activa del catálogo. Versiones activas que la referencian: ${identificaciones.join(', ')}.`;
   }
 

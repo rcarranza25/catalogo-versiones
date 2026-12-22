@@ -24,6 +24,49 @@ describe('CatalogoVersionesRegistroComponent', () => {
     expect(component.vigente()).toBeFalse();
   });
 
+  it('centra el content-body y agrupa los controles compactos mediante el layout responsive local', async () => {
+    const { fixture } = await crearComponente();
+    const elemento = fixture.nativeElement as HTMLElement;
+    const articulo = elemento.querySelector('article');
+    const contenido = elemento.querySelector('.formulario-contenido');
+    const codigo = elemento.querySelector('siaf-input.formulario-codigo');
+    const fechas = elemento.querySelectorAll('siaf-date-time-picker');
+
+    expect(articulo?.className).toContain('w-full');
+    expect(contenido?.className).toContain('formulario-contenido');
+    expect(elemento.querySelector('.formulario-fila-superior')).not.toBeNull();
+    expect(elemento.querySelector('.formulario-fila-datos')).not.toBeNull();
+    expect(codigo).not.toBeNull();
+    expect(fechas[0]?.className).toContain('formulario-fecha');
+  });
+
+  it('mantiene seis propiedades en el contenedor flexible y la etiqueta Registro del pliego', async () => {
+    const { fixture } = await crearComponente();
+    const elemento = fixture.nativeElement as HTMLElement;
+    const propiedades = elemento.querySelector('.formulario-propiedades');
+
+    expect(propiedades).not.toBeNull();
+    expect(propiedades?.querySelectorAll('siaf-checkbox').length).toBe(6);
+    expect(propiedades?.textContent).toContain('Registro del pliego');
+  });
+
+  it('mantiene disponible el popover informativo de Versión vinculada sin una selección previa', async () => {
+    const { fixture, component } = await crearComponente();
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    expect(elemento.querySelector('siaf-popover')).not.toBeNull();
+    expect(elemento.querySelector('[popover-trigger]')?.getAttribute('aria-label')).toBe('Información sobre versión vinculada');
+
+    component.alternarPopoverVersionVinculada();
+    fixture.detectChanges();
+
+    const popover = elemento.querySelector('siaf-popover [role="dialog"]') as HTMLElement;
+    expect(popover).not.toBeNull();
+    expect(popover.textContent).toContain('¿Qué es una versión vinculada?');
+    expect(popover.textContent).toContain('Versión activa y disponible de otro proceso del mismo año que se usa como fuente de esta versión.');
+    expect(popover.textContent).toContain('Entendido');
+  });
+
   it('conserva el formulario al cerrar la confirmación de Cancelar y sólo navega al aceptarla', async () => {
     const { component, router } = await crearComponente();
     const navegar = spyOn(router, 'navigateByUrl').and.resolveTo(true);

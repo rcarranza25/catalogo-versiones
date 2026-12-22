@@ -31,6 +31,53 @@ describe('CatalogoVersionesBandejaComponent', () => {
     expect(grid.querySelectorAll('th.cabecera-vigencia-inicio').length).toBe(1);
     expect(grid.querySelector('th.cabecera-acciones-separador')).not.toBeNull();
     expect(grid.querySelectorAll('tbody .cabecera-propiedades-inicio, tbody .cabecera-vigencia-inicio, tbody .cabecera-acciones-separador').length).toBe(0);
+    const propiedad = grid.querySelector('thead tr:nth-child(2) th.cabecera-propiedades-inicio');
+    const checkbox = grid.querySelector('tbody td.condicion-divider-inicio > div');
+    expect(propiedad?.className).toContain('text-center');
+    expect(checkbox?.className).toContain('justify-center');
+  });
+
+  it('reserva ancho suficiente para Código y Registro del Pliego sin truncar sus cabeceras', async () => {
+    const fixture = await TestBed.configureTestingModule({
+      imports: [CatalogoVersionesBandejaComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).createComponent(CatalogoVersionesBandejaComponent);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    const headers = [...fixture.nativeElement.querySelectorAll('.versiones-grid th')] as HTMLTableCellElement[];
+    const codigo = headers.find(header => header.textContent?.trim() === 'Código');
+    const pliego = headers.find(header => header.textContent?.trim() === 'Registro del Pliego');
+
+    expect(component.anchoColumnaPropiedadPx('pliego')).toBe(120);
+    expect(codigo?.querySelector('span')?.className).not.toContain('truncate');
+    expect(pliego?.querySelector('span')?.className).not.toContain('truncate');
+  });
+
+  it('fija Año, Proceso, Código y Nombre con desplazamientos acumulados', async () => {
+    const component = await crearComponente();
+
+    expect(component.desplazamientoColumnaFija('anio')).toBe(0);
+    expect(component.desplazamientoColumnaFija('proceso')).toBe(58);
+    expect(component.desplazamientoColumnaFija('codigo')).toBe(343);
+    expect(component.desplazamientoColumnaFija('nombre')).toBe(411);
+  });
+
+  it('reserva 104 px para la columna fija de accionables en lectura y edición', async () => {
+    const fixture = await TestBed.configureTestingModule({
+      imports: [CatalogoVersionesBandejaComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).createComponent(CatalogoVersionesBandejaComponent);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    const grid = fixture.nativeElement.querySelector('.versiones-grid') as HTMLTableElement;
+    const actionsColumn = grid.querySelector('colgroup col:last-child') as HTMLTableColElement;
+    const actionsHeader = grid.querySelector('th.acciones-versiones-fija') as HTMLTableCellElement;
+
+    expect(component.anchoColumnaAccionesPx).toBe(104);
+    expect(actionsColumn.style.width).toBe('104px');
+    expect(actionsHeader.style.width).toBe('104px');
   });
   beforeEach(() => {
     sessionStorage.clear();
@@ -177,6 +224,106 @@ describe('CatalogoVersionesBandejaComponent', () => {
     expect(component.filtrosActivos()).toEqual([]);
     expect(component.anio()).toBe('');
     expect(component.estado()).toBe('');
+  });
+
+  it('retira Estado sin restablecer Activo y sincroniza la grilla con el panel', async () => {
+    const component = await crearComponente();
+    component.rows.update(rows => rows.map(row => row.codigo === '3' ? { ...row, estado: 'Inactivo' } : row));
+
+    expect(component.persistedFilteredRows().map(row => row.codigo)).not.toContain('3');
+    component.pagina.set(2);
+
+    component.quitarFiltroAplicado('estado');
+
+    expect(component.estado()).toBe('');
+    expect(component.estadoFiltro()).toBe('');
+    expect(component.pagina()).toBe(1);
+    expect(component.persistedFilteredRows().map(row => row.codigo)).toContain('3');
+
+    component.abrirFiltros();
+    expect(component.estadoFiltro()).toBe('');
+  });
+
+  it('retira una propiedad sin reponer un criterio predeterminado', async () => {
+    const component = await crearComponente();
+    component.rows.update(rows => rows.map(row => row.codigo === '3' ? { ...row, vigente: true } : row));
+    component.vigenteFiltro.set('true');
+    component.aplicarFiltros();
+
+    expect(component.persistedFilteredRows().map(row => row.codigo)).toEqual(['3']);
+
+    component.quitarFiltroAplicado('vigente');
+
+    expect(component.vigenteAplicado()).toBe('');
+    expect(component.vigenteFiltro()).toBe('');
+    expect(component.persistedFilteredRows()).toHaveSize(4);
+  });
+
+  it('distingue Todos de una propiedad sin selección y conserva su tag', async () => {
+    const component = await crearComponente();
+
+    expect(component.opcionesCondicion[0]).toEqual({ label: 'TODOS', value: 'todos' });
+    component.vigenteFiltro.set('todos');
+    component.aplicarFiltros();
+
+    expect(component.vigenteAplicado()).toBe('todos');
+    expect(component.vigenteFiltro()).toBe('todos');
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toContain('Vigente: TODOS');
+    expect(component.persistedFilteredRows()).toHaveSize(4);
+
+    component.quitarFiltroAplicado('vigente');
+
+    expect(component.vigenteAplicado()).toBe('');
+    expect(component.vigenteFiltro()).toBe('');
+    expect(component.filtrosActivos().map(filtro => filtro.label)).not.toContain('Vigente: TODOS');
+  });
+
+  it('ofrece Todos explícito para Año, Proceso y todas las propiedades', async () => {
+    const component = await crearComponente();
+
+    expect(component.opcionesAnio()[0]).toEqual({ label: 'TODOS', value: 'todos' });
+    expect(component.opcionesProceso[0]).toEqual({ label: 'TODOS', value: 'todos' });
+    expect(component.opcionesCondicion[0]).toEqual({ label: 'TODOS', value: 'todos' });
+
+    component.anioFiltro.set('todos');
+    component.cambiarProcesoFiltro('todos');
+    component.editableFiltro.set('todos');
+    component.pliegoFiltro.set('todos');
+    component.vigenteFiltro.set('todos');
+    component.oficialFiltro.set('todos');
+    component.definitivaFiltro.set('todos');
+    component.disponibleFiltro.set('todos');
+    component.aplicarFiltros();
+
+    expect(component.persistedFilteredRows()).toHaveSize(4);
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toEqual(expect.arrayContaining([
+      'Año: TODOS', 'Proceso: TODOS', 'Editable: TODOS', 'Registro del Pliego: TODOS',
+      'Vigente: TODOS', 'Oficial: TODOS', 'Definitiva: TODOS', 'Disponible: TODOS',
+    ]));
+  });
+
+  it('sincroniza todos los filtros al retirar individualmente sus tags', async () => {
+    const component = await crearComponente();
+    const casos = [
+      { key: 'anio' as const, aplicar: () => { component.anio.set('2028'); component.anioFiltro.set('2028'); }, aplicado: () => component.anio(), borrador: () => component.anioFiltro() },
+      { key: 'proceso' as const, aplicar: () => { component.procesoAplicado.set(PROCESO_PROGRAMACION_UE); component.procesoFiltro.set(PROCESO_PROGRAMACION_UE); }, aplicado: () => component.procesoAplicado(), borrador: () => component.procesoFiltro() },
+      { key: 'codigo' as const, aplicar: () => { component.codigoAplicado.set('027'); component.codigoFiltro.set('027'); }, aplicado: () => component.codigoAplicado(), borrador: () => component.codigoFiltro() },
+      { key: 'nombre' as const, aplicar: () => { component.nombreAplicado.set('Versión'); component.nombreFiltro.set('Versión'); }, aplicado: () => component.nombreAplicado(), borrador: () => component.nombreFiltro() },
+      { key: 'estado' as const, aplicar: () => { component.estado.set('Inactivo'); component.estadoFiltro.set('Inactivo'); }, aplicado: () => component.estado(), borrador: () => component.estadoFiltro() },
+      { key: 'editable' as const, aplicar: () => { component.editableAplicado.set('true'); component.editableFiltro.set('true'); }, aplicado: () => component.editableAplicado(), borrador: () => component.editableFiltro() },
+      { key: 'pliego' as const, aplicar: () => { component.pliegoAplicado.set('true'); component.pliegoFiltro.set('true'); }, aplicado: () => component.pliegoAplicado(), borrador: () => component.pliegoFiltro() },
+      { key: 'vigente' as const, aplicar: () => { component.vigenteAplicado.set('true'); component.vigenteFiltro.set('true'); }, aplicado: () => component.vigenteAplicado(), borrador: () => component.vigenteFiltro() },
+      { key: 'oficial' as const, aplicar: () => { component.oficialAplicado.set('true'); component.oficialFiltro.set('true'); }, aplicado: () => component.oficialAplicado(), borrador: () => component.oficialFiltro() },
+      { key: 'definitiva' as const, aplicar: () => { component.definitivaAplicado.set('true'); component.definitivaFiltro.set('true'); }, aplicado: () => component.definitivaAplicado(), borrador: () => component.definitivaFiltro() },
+      { key: 'disponible' as const, aplicar: () => { component.disponibleAplicado.set('true'); component.disponibleFiltro.set('true'); }, aplicado: () => component.disponibleAplicado(), borrador: () => component.disponibleFiltro() },
+    ];
+
+    for (const caso of casos) {
+      caso.aplicar();
+      component.quitarFiltroAplicado(caso.key);
+      expect(caso.aplicado()).withContext(`aplicado: ${caso.key}`).toBe('');
+      expect(caso.borrador()).withContext(`panel: ${caso.key}`).toBe('');
+    }
   });
 
   it('normaliza procesos y vínculos persistidos con las denominaciones anteriores', async () => {

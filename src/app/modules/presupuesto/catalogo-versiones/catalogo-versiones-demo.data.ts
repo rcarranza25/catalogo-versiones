@@ -29,6 +29,34 @@ const PROCESOS_ANTERIORES: Record<string, string> = {
 export function normalizarProcesoDemo(proceso: string): string {
   return PROCESOS_ANTERIORES[proceso] ?? proceso;
 }
+
+/**
+ * Formato exclusivamente visual aprobado para código y denominación.
+ *
+ * No debe usarse como identificador ni persistirse: los valores internos del
+ * catálogo siguen utilizando la forma histórica `código nombre` para no
+ * afectar filtros, relaciones ni registros de sesión.
+ */
+export function presentarCodigoNombre(codigo: string | number, nombre: string): string {
+  return `${codigo}. ${nombre}`.toLocaleUpperCase('es-PE');
+}
+
+/** Presenta un proceso persistido sin cambiar su valor interno. */
+export function presentarProcesoVersion(proceso: string): string {
+  const normalizado = normalizarProcesoDemo(proceso);
+  const encontrado = PROCESOS_VERSIONES_DEMO.find(item => `${item.codigo} ${item.nombre}` === normalizado);
+  if (encontrado) return presentarCodigoNombre(encontrado.codigo, encontrado.nombre);
+
+  const coincidencia = normalizado.match(/^(\S+)\s+(.+)$/);
+  return coincidencia
+    ? presentarCodigoNombre(coincidencia[1], coincidencia[2])
+    : normalizado.toLocaleUpperCase('es-PE');
+}
+
+/** Convierte solo texto presentado; no altera el valor almacenado. */
+export function presentarDatoVersion(valor: string | number): string {
+  return String(valor).toLocaleUpperCase('es-PE');
+}
 /** Año base del escenario; las pantallas del catálogo lo consumen desde aquí. */
 export const ANIO_DEMO = '2027';
 
