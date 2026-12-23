@@ -162,7 +162,7 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
             </section>
 
             <section class="formulario-seccion">
-              <h3 class="m-0 text-sm font-bold uppercase text-text">Vigencia de versión</h3>
+              <h3 class="m-0 text-sm font-bold uppercase text-text">Estado de versión</h3>
               <div class="formulario-fila-vigencia">
                 <siaf-radio-group class="formulario-estado" label="Estado" name="estado-version" [inline]="true" [disabled]="!esEdicion" [options]="estados" [value]="estado()" (valueChange)="cambiarEstado($event)" />
                 <siaf-date-time-picker class="formulario-fecha" label="Fecha desde" [fullWidth]="true" [defaultToToday]="false" [value]="fechaDesde()" [disabled]="true" [hint]="!esEdicion ? 'Será asignada cuando se grabe el registro.' : ''" />

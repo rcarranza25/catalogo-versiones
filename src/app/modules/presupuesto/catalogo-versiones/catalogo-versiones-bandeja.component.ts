@@ -21,7 +21,7 @@ import { TextFieldComponent } from '../../../shared/ui/text-field/text-field.com
 import { TooltipDirective } from '../../../shared/ui/tooltip/tooltip.directive';
 import { ColumnVisibilityPanelComponent, ColumnVisibilityPanelSection } from '../../../shared/ui/column-visibility-panel/column-visibility-panel.component';
 import type { DocumentsRecordsColumn } from '../../../shared/types/documents-records.types';
-import { ANIO_DEMO, fechaOperacionActual, nombreDemoVersion, normalizarProcesoDemo, presentarCodigoNombre, presentarDatoVersion, presentarProcesoVersion, PROCESO_ASIGNACION, PROCESOS_VERSIONES_DEMO } from './catalogo-versiones-demo.data';
+import { ANIO_DEMO, fechaOperacionActual, nombreDemoVersion, normalizarProcesoDemo, presentarCodigoNombre, presentarDatoVersion, presentarProcesoVersion, PROCESO_ASIGNACION, PROCESO_PROGRAMACION_PMP, PROCESOS_VERSIONES_DEMO } from './catalogo-versiones-demo.data';
 import { CatalogConditionEditLockService } from '../../../core/state/catalog-condition-edit-lock.service';
 
 type VersionRow = { id: number; anio: string; proceso: string; codigo: string; nombre: string; descripcion: string; editable: boolean; pliego: boolean; vigente: boolean; oficial: boolean; definitiva: boolean; disponible: boolean; estado: string; desde: string; hasta: string; auditadoEn: string; vinculada?: { anio: string; proceso: string; codigo: string; nombre: string; }; };
@@ -192,7 +192,7 @@ const MIGRATABLE_LOCAL_STORAGE_KEYS = ['siaf.catalogo-versiones.demo.v2', 'siaf.
                       @if (columnaVisible('anio')) { <th rowspan="2" class="columna-versiones-fija-izquierda overflow-hidden px-siaf-sm text-left" [style.left.px]="desplazamientoColumnaFija('anio')"><span class="block truncate whitespace-nowrap" siafTooltip="Año" tooltipMode="truncated">Año</span></th> } @if (columnaVisible('proceso')) { <th rowspan="2" class="columna-versiones-fija-izquierda overflow-hidden px-siaf-md text-left" [style.left.px]="desplazamientoColumnaFija('proceso')"><span class="block truncate whitespace-nowrap" siafTooltip="Proceso" tooltipMode="truncated">Proceso</span></th> } @if (columnaVisible('codigo')) { <th rowspan="2" class="columna-versiones-fija-izquierda overflow-hidden px-siaf-sm text-left" [style.left.px]="desplazamientoColumnaFija('codigo')"><span class="block whitespace-nowrap">Código</span></th> } @if (columnaVisible('nombre')) { <th rowspan="2" class="columna-versiones-fija-izquierda columna-versiones-fija-limite overflow-hidden px-siaf-md text-left" [style.left.px]="desplazamientoColumnaFija('nombre')"><span class="block truncate whitespace-nowrap" siafTooltip="Nombre" tooltipMode="truncated">Nombre</span></th> } @if (columnaVisible('descripcion')) { <th rowspan="2" class="overflow-hidden px-siaf-md text-left"><span class="block truncate whitespace-nowrap" siafTooltip="Descripción" tooltipMode="truncated">Descripción</span></th> }
                       @if (condicionesVisibles().length) { <th [attr.colspan]="condicionesVisibles().length" class="cabecera-propiedades-grupo overflow-hidden px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Propiedades de versión" tooltipMode="truncated">Propiedades de versión</span></th> }
                       @if (vinculadasVisibles().length) { <th [attr.colspan]="vinculadasVisibles().length" class="border-r border-[var(--sys-color-divider-strong)] px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Versión vinculada" tooltipMode="truncated">Versión vinculada</span></th> }
-                      @if (vigenciaVisibles().length) { <th [attr.colspan]="vigenciaVisibles().length" class="cabecera-vigencia-grupo overflow-hidden px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Vigencia de versión" tooltipMode="truncated">Vigencia de versión</span></th> }
+                      @if (vigenciaVisibles().length) { <th [attr.colspan]="vigenciaVisibles().length" class="cabecera-vigencia-grupo overflow-hidden px-siaf-md text-center"><span class="block truncate whitespace-nowrap" siafTooltip="Estado de versión" tooltipMode="truncated">Estado de versión</span></th> }
                       <th rowspan="2" class="acciones-versiones-fija acciones-versiones-cabecera cabecera-acciones-separador px-siaf-xs text-center" [style.width.px]="anchoColumnaAccionesPx"><span class="sr-only">Acciones</span></th>
                     </tr>
                     <tr class="h-10 border-b border-[var(--sys-color-divider-default)]">@for (condition of condicionesVisibles(); track condition) { <th class="px-siaf-xs text-center" [style.width.px]="anchoColumnaPropiedadPx(condition)" [class.cabecera-propiedades-inicio]="condition === condicionesVisibles()[0]"><span class="block whitespace-nowrap">{{ etiquetaColumna(condition) }}</span></th> } @for (column of vinculadasVisibles(); track column) { <th [class]="anchoColumnaVinculada(column)"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(column)" tooltipMode="truncated">{{ etiquetaColumna(column) }}</span></th> } @for (column of vigenciaVisibles(); track column) { <th class="overflow-hidden px-siaf-sm text-left" [style.width.px]="anchoColumnaVigenciaPx(column)" [class.cabecera-vigencia-inicio]="column === vigenciaVisibles()[0]"><span class="block truncate whitespace-nowrap" [siafTooltip]="etiquetaColumna(column)" tooltipMode="truncated">{{ etiquetaColumna(column) }}</span></th> }</tr>
@@ -709,7 +709,7 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
   readonly seccionesColumnas: ColumnVisibilityPanelSection[] = [
     { label: 'Propiedades de versión', collapsible: true, columns: this.columnas(['editable', 'Editable'], ['pliego', 'Registro del Pliego'], ['vigente', 'Vigente'], ['oficial', 'Oficial'], ['definitiva', 'Definitiva'], ['disponible', 'Disponible']) },
     { label: 'Versión vinculada', collapsible: true, selectionMode: 'grouped', columns: this.columnas(['vinculadaAnio', 'Año'], ['vinculadaProceso', 'Proceso'], ['vinculadaCodigo', 'Código'], ['vinculadaNombre', 'Nombre']) },
-    { label: 'Vigencia de versión', collapsible: true, columns: this.columnas(['estado', 'Estado'], ['desde', 'Fecha desde'], ['hasta', 'Fecha hasta']) }
+    { label: 'Estado de versión', collapsible: true, columns: this.columnas(['estado', 'Estado'], ['desde', 'Fecha desde'], ['hasta', 'Fecha hasta']) }
   ];
   /** Los ejercicios disponibles se derivan de los registros vigentes de la sesión. */
   readonly opcionesAnio = computed(() => [
@@ -1059,7 +1059,7 @@ export class CatalogoVersionesBandejaComponent implements OnDestroy {
   private normalizarProcesoFiltro(proceso: string): string {
     if (proceso === TODOS_FILTRO) return TODOS_FILTRO;
     const normalizado = normalizarProcesoDemo(proceso);
-    return normalizado === 'M02.01.02.01 Programación Multianual Presupuestaria - PMP' ? '' : normalizado;
+    return normalizado === PROCESO_PROGRAMACION_PMP ? '' : normalizado;
   }
   private normalizarCodigoFiltro(codigo: string | number | string[]): string {
     return String(codigo ?? '').replace(/\D/g, '');

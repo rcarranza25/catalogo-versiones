@@ -2,20 +2,25 @@
  * Nombres canónicos del escenario de demostración de Configuración de Versiones.
  * La clave incluye año, proceso y código: el código no es único entre procesos.
  */
-export const PROCESO_ASIGNACION = 'M02.01.02.01.01 Programación Multianual Presupuestaria (DGPP – MEF) - APM';
-export const PROCESO_PROGRAMACION_UE = 'M02.01.02.01.02 Programación Multianual Presupuestal - Pliegos y UE';
-export const PROCESO_FORMULACION = 'M02.01.02.02.02 Formulación del Presupuesto Público (DGPP MEF)';
-export const PROCESO_PROGRAMACION_PMP = 'M02.01.02.01 Programación Multianual Presupuestaria - PMP';
-
 export type ProcesoVersionDemo = { id: string; codigo: string; nombre: string };
 
 /** Catálogo único de procesos disponible para el registro y sus selectores. */
 export const PROCESOS_VERSIONES_DEMO: ProcesoVersionDemo[] = [
-  { id: 'pmp', codigo: 'M02.01.02.01', nombre: 'Programación Multianual Presupuestaria - PMP' },
-  { id: 'apm', codigo: 'M02.01.02.01.01', nombre: 'Programación Multianual Presupuestaria (DGPP – MEF) - APM' },
-  { id: 'pmp-ue', codigo: 'M02.01.02.01.02', nombre: 'Programación Multianual Presupuestal - Pliegos y UE' },
-  { id: 'fap', codigo: 'M02.01.02.02.02', nombre: 'Formulación del Presupuesto Público (DGPP MEF)' },
+  { id: 'pmp', codigo: '02.01.02.01', nombre: 'Programación Multianual Presupuestaria - PMP' },
+  { id: 'apm', codigo: '02.01.02.01.01', nombre: 'Programación Multianual Presupuestaria (DGPP – MEF) - APM' },
+  { id: 'pmp-ue', codigo: '02.01.02.01.02', nombre: 'Programación Multianual Presupuestal - Pliegos y UE' },
+  { id: 'fap', codigo: '02.01.02.02.02', nombre: 'Formulación del Presupuesto Público (DGPP MEF)' },
 ];
+
+const valorProceso = (id: ProcesoVersionDemo['id']): string => {
+  const proceso = PROCESOS_VERSIONES_DEMO.find(item => item.id === id)!;
+  return `${proceso.codigo} ${proceso.nombre}`;
+};
+
+export const PROCESO_ASIGNACION = valorProceso('apm');
+export const PROCESO_PROGRAMACION_UE = valorProceso('pmp-ue');
+export const PROCESO_FORMULACION = valorProceso('fap');
+export const PROCESO_PROGRAMACION_PMP = valorProceso('pmp');
 
 const PROCESOS_ANTERIORES: Record<string, string> = {
   'M02.1.9 Programación Multianual Presupuestaria': PROCESO_PROGRAMACION_PMP,
@@ -25,9 +30,12 @@ const PROCESOS_ANTERIORES: Record<string, string> = {
   'M02.1.10.1 Formulación del Presupuesto': PROCESO_FORMULACION,
 };
 
-/** Convierte valores persistidos de las denominaciones anteriores sin alterar otros procesos. */
+/** Convierte valores persistidos de denominaciones y códigos anteriores al catálogo vigente. */
 export function normalizarProcesoDemo(proceso: string): string {
-  return PROCESOS_ANTERIORES[proceso] ?? proceso;
+  const denominacionNormalizada = PROCESOS_ANTERIORES[proceso] ?? proceso;
+  // Las sesiones previas almacenaron la M como prefijo alfabético del código.
+  // Solo se retira en la posición inicial, sin alterar ceros ni separadores.
+  return denominacionNormalizada.replace(/^M(?=\d)/, '');
 }
 
 /**

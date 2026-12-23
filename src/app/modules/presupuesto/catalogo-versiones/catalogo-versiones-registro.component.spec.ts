@@ -457,8 +457,8 @@ describe('CatalogoVersionesRegistroComponent', () => {
 
     const { component } = await crearComponente();
 
-    expect(component.registrosGrabados()[0].proceso).toBe('M02.01.02.01.01 Programación Multianual Presupuestaria (DGPP – MEF) - APM');
-    expect(component.registrosGrabados()[0].vinculada?.proceso).toBe('M02.01.02.01.02 Programación Multianual Presupuestal - Pliegos y UE');
+    expect(component.registrosGrabados()[0].proceso).toBe('02.01.02.01.01 Programación Multianual Presupuestaria (DGPP – MEF) - APM');
+    expect(component.registrosGrabados()[0].vinculada?.proceso).toBe('02.01.02.01.02 Programación Multianual Presupuestal - Pliegos y UE');
     expect(component.registrosGrabados()[1].proceso).toBe(PROCESO_PROGRAMACION_PMP);
   });
 

@@ -28,6 +28,8 @@ describe('CatalogoVersionesBandejaComponent', () => {
     expect(grid.querySelector('th.cabecera-propiedades-grupo')).not.toBeNull();
     expect(grid.querySelectorAll('th.cabecera-propiedades-inicio').length).toBe(1);
     expect(grid.querySelector('th.cabecera-vigencia-grupo')).not.toBeNull();
+    expect(grid.querySelector('th.cabecera-vigencia-grupo')?.textContent).toContain('Estado de versión');
+    expect(component.seccionesColumnas.some(seccion => seccion.label === 'Estado de versión')).toBeTrue();
     expect(grid.querySelectorAll('th.cabecera-vigencia-inicio').length).toBe(1);
     expect(grid.querySelector('th.cabecera-acciones-separador')).not.toBeNull();
     expect(grid.querySelectorAll('tbody .cabecera-propiedades-inicio, tbody .cabecera-vigencia-inicio, tbody .cabecera-acciones-separador').length).toBe(0);
@@ -296,7 +298,7 @@ describe('CatalogoVersionesBandejaComponent', () => {
     component.aplicarFiltros();
 
     expect(component.persistedFilteredRows()).toHaveSize(4);
-    expect(component.filtrosActivos().map(filtro => filtro.label)).toEqual(expect.arrayContaining([
+    expect(component.filtrosActivos().map(filtro => filtro.label)).toEqual(jasmine.arrayContaining([
       'Año: TODOS', 'Proceso: TODOS', 'Editable: TODOS', 'Registro del Pliego: TODOS',
       'Vigente: TODOS', 'Oficial: TODOS', 'Definitiva: TODOS', 'Disponible: TODOS',
     ]));
