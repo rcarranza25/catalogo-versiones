@@ -438,22 +438,31 @@ const MENSAJE_INCOMPATIBILIDAD_EDITABLE = 'La propiedad Editable no puede estar 
        cuerpo interno. Esto evita que el panel y la página compitan por el
        desplazamiento. */
     :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector .siaf-sidepanel-overlay {
+      /* El componente institucional publicado aún crea el overlay como un
+         bloque. Estas reglas no dependen de su variante local: lo fijan al
+         viewport y llevan el panel al borde derecho. */
+      position: fixed !important;
+      inset: 0 !important;
+      display: flex !important;
       align-items: flex-start;
+      justify-content: flex-end;
+      padding: 16px 0 0 !important;
       overscroll-behavior: contain;
     }
 
     :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector aside {
-      height: 88dvh !important;
-      max-height: 88dvh;
+      height: min(88dvh, calc(100dvh - 32px)) !important;
+      max-height: calc(100dvh - 32px) !important;
+      margin: 0 !important;
     }
 
     :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-procesos aside {
-      width: 76vw !important;
+      width: min(80vw, 1440px) !important;
       max-width: none;
     }
 
     :host ::ng-deep siaf-selection-side-nav.catalogo-versiones-selector-versiones aside {
-      width: 82vw !important;
+      width: min(85vw, 1600px) !important;
       max-width: none;
     }
 
